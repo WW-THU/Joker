@@ -157,25 +157,19 @@ export function HomePage({
       <div className="w-full max-w-lg">
         {/* Brand Header */}
         <div className="text-center mb-6">
-          <div className="flex items-center justify-center gap-2 mb-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 shadow-sm border border-emerald-100">
-              <span className="text-base">🍪</span>
-              <span className="text-xs font-black tracking-wide text-emerald-700">
-                免安装 · 手机电脑同步开桌
-              </span>
-            </div>
+          <div className="flex items-center justify-center gap-2.5">
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-800">
+              一起<span className="text-emerald-600">吃饼干</span> 🍪
+            </h1>
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
               className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-extrabold text-emerald-700 shadow-sm border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              规则说明
+              规则
             </button>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-800">
-            一起<span className="text-emerald-600">吃饼干</span> 🍪
-          </h1>
           <p className="mt-1.5 text-sm text-slate-500">
             开好友房分享链接，经典迈阿密扑克自动发牌与结算
           </p>
