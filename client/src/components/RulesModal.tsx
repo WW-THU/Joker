@@ -366,6 +366,22 @@ export function RulesModal({ onClose }: RulesModalProps) {
                 <p>• <strong>下注/加注（Bet/Raise）</strong>：提高当前放入饼干数（加注增量需 ≥ 上次加注增量且 ≥ 1 个大盲）。</p>
                 <p>• <strong>全下（All-In）</strong>：将自己剩余的全部饼干一次推入饼干池。</p>
               </div>
+
+              <div className="rounded-2xl bg-amber-50/75 border border-amber-200/80 p-3.5 space-y-1.5">
+                <h4 className="font-black text-amber-950">4. 下注与加注规则（无限注）</h4>
+                <p>
+                  • <strong>最小下注</strong>：本轮尚无人下注时，首次主动下注须不少于 <strong>1 个当前大盲（BB）</strong>；若剩余饼干不足 1 个大盲，可直接全下（All-In）。
+                </p>
+                <p>
+                  • <strong>最小加注增量</strong>：同一轮内，每次加注的增量须 <strong>≥ 上一次下注或加注的增量</strong>，且 <strong>≥ 1 个当前大盲</strong>（例如大盲为 10，A 下注 10、B 加注至 20，增量为 10，C 再加注须至少至 30）。
+                </p>
+                <p>
+                  • <strong>各轮独立重置</strong>：翻前、翻牌、转牌、河牌 4 个阶段的下注限制相互独立；进入下一阶段后自动清零重置，不受上一轮投入额影响。
+                </p>
+                <p>
+                  • <strong>不限加注次数</strong>：无限注规则下同一轮内无加注次数上限，可连续反加，直至其他玩家跟注、弃牌或全下（All-In）。
+                </p>
+              </div>
             </>
           )}
 
