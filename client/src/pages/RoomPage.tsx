@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, PlayerActionType, PlayerView, RoomStateView } from '@shared/types';
 import {
   ArrowLeft,
+  BookOpen,
   Coins,
   Crown,
   Eye,
@@ -17,6 +18,7 @@ import {
 import { ActionBar } from '../components/ActionBar';
 import { HostControlModal } from '../components/HostControlModal';
 import { PlayingCard } from '../components/PlayingCard';
+import { RulesModal } from '../components/RulesModal';
 import { SeatNode } from '../components/SeatNode';
 import { SettlementModal } from '../components/SettlementModal';
 import { ShareModal } from '../components/ShareModal';
@@ -182,6 +184,7 @@ export function RoomPage({
   const [shareOpen, setShareOpen] = useState(false);
   const [hostModalOpen, setHostModalOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -374,6 +377,16 @@ export function RoomPage({
               )}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            className="flex items-center gap-1 h-9 px-2.5 sm:px-3 rounded-2xl bg-white/90 text-emerald-700 text-xs font-extrabold shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
+            title="查看德州扑克规则"
+          >
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span>规则</span>
+          </button>
 
           <button
             type="button"
@@ -843,6 +856,8 @@ export function RoomPage({
       )}
 
       {logOpen && <TableLogDrawer room={room} onClose={() => setLogOpen(false)} />}
+
+      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
 
       {room.phase === 'finished' && room.settlement && (
         <SettlementModal

@@ -6,6 +6,7 @@ import {
   type RoomConfig,
 } from '@shared/types';
 import {
+  BookOpen,
   Clock,
   Coins,
   PlusCircle,
@@ -16,6 +17,7 @@ import {
   Users,
   LogIn,
 } from 'lucide-react';
+import { RulesModal } from '../components/RulesModal';
 import { IS_P2P_MODE } from '../transport';
 import { loadProfile, saveProfile } from '../utils/session';
 
@@ -68,6 +70,7 @@ export function HomePage({
   const [allowHostRebuy, setAllowHostRebuy] = useState(DEFAULT_ROOM_CONFIG.allowHostRebuy);
   const [turnTimeoutSec, setTurnTimeoutSec] = useState(DEFAULT_ROOM_CONFIG.turnTimeoutSec);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
 
   useEffect(() => {
     if (initialJoinCode) {
@@ -154,11 +157,21 @@ export function HomePage({
       <div className="w-full max-w-lg">
         {/* Brand Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 shadow-sm border border-emerald-100 mb-3">
-            <span className="text-lg">🃏</span>
-            <span className="text-xs font-black tracking-wide text-emerald-700">
-              免安装 · 手机电脑同步开桌
-            </span>
+          <div className="flex items-center justify-center gap-2 mb-3">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 shadow-sm border border-emerald-100">
+              <span className="text-base">🃏</span>
+              <span className="text-xs font-black tracking-wide text-emerald-700">
+                免安装 · 手机电脑同步开桌
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRulesOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-extrabold text-emerald-700 shadow-sm border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              规则说明
+            </button>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-800">
             Joker <span className="text-emerald-600">好友德扑</span>
@@ -600,6 +613,7 @@ export function HomePage({
             : '支持 2~9 人经典德州扑克 · 服务端权威洗牌防偷牌 · 断线刷新自动重连'}
         </p>
       </div>
+      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
     </div>
   );
 }
