@@ -460,7 +460,7 @@ export function RoomPage({
             type="button"
             onClick={() => setRulesOpen(true)}
             className="flex items-center justify-center gap-1 h-8 px-2 sm:h-9 sm:px-3 rounded-xl sm:rounded-2xl bg-white/90 text-emerald-700 text-[11px] sm:text-xs font-extrabold shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
-            title="查看迈阿密扑克规则"
+            title="查看迈阿密曲奇规则"
           >
             <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span className="hidden xs:inline sm:inline">规则</span>

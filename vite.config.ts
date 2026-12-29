@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig(({ mode }) => {
   const isPages = mode === 'pages';
   const deployMode = process.env.VITE_DEPLOY_MODE || (isPages ? 'p2p' : 'socket');
-  const rawBase = process.env.VITE_BASE_PATH || (isPages ? '/Joker/' : '/');
+  const rawBase = process.env.VITE_BASE_PATH || (isPages ? '/cookie/' : '/');
   const normalizedBase = rawBase.replace(/\/+/g, '/');
   const basePath = normalizedBase.endsWith('/') ? normalizedBase : `${normalizedBase}/`;
 

@@ -214,7 +214,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black text-slate-800">迈阿密扑克规则速查</h3>
+              <h3 className="text-base sm:text-lg font-black text-slate-800">迈阿密曲奇规则速查</h3>
               <p className="text-[11px] text-slate-500">随时查看，不影响当前牌局</p>
             </div>
           </div>
@@ -388,7 +388,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
           {tab === 'hands' && (
             <div className="space-y-2">
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-900">
-                牌型从大到小排列（1 最大，10 最小）。注意：迈阿密扑克中<strong>黑桃/红桃/梅花/方块花色完全平等，不比花色大小</strong>！
+                牌型从大到小排列（1 最大，10 最小）。注意：迈阿密曲奇中<strong>黑桃/红桃/梅花/方块花色完全平等，不比花色大小</strong>！
               </div>
 
               {HAND_RANKINGS.map((h) => (
