@@ -27,7 +27,7 @@ export function SettlementModal({
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-500">
             <Trophy className="w-7 h-7" />
           </div>
-          <h2 className="text-xl font-black text-slate-800">本场总战绩结算</h2>
+          <h2 className="text-xl font-black text-slate-800">🍪 本场饼干战绩结算</h2>
           <p className="text-xs font-medium text-slate-500 mt-0.5">
             {roomName} · 共完成 {handsPlayed} 手对局
           </p>
@@ -58,9 +58,9 @@ export function SettlementModal({
                       {entry.nickname}
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      终局筹码 {entry.finalChips.toLocaleString()} · 总买入{' '}
-                      {entry.totalBuyIn.toLocaleString()}
-                      {entry.rebuyCount > 0 ? ` (补码${entry.rebuyCount}次)` : ''}
+                      剩余 {entry.finalChips.toLocaleString()} 🍪 · 总领{' '}
+                      {entry.totalBuyIn.toLocaleString()} 🍪
+                      {entry.rebuyCount > 0 ? ` (补充${entry.rebuyCount}次)` : ''}
                     </div>
                   </div>
                 </div>

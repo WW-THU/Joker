@@ -214,7 +214,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black text-slate-800">德州扑克规则速查</h3>
+              <h3 className="text-base sm:text-lg font-black text-slate-800">迈阿密扑克规则速查</h3>
               <p className="text-[11px] text-slate-500">随时查看，不影响当前牌局</p>
             </div>
           </div>
@@ -269,10 +269,10 @@ export function RulesModal({ onClose }: RulesModalProps) {
               <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1.5">
                 <h4 className="font-black text-slate-800">2. 获胜的两种方式</h4>
                 <p>
-                  • <strong>摊牌获胜</strong>：坚持到河牌结束后亮牌比大小，牌型最大者赢走底池。
+                  • <strong>摊牌获胜</strong>：坚持到河牌结束后亮牌比大小，牌型最大者赢走饼干池。
                 </p>
                 <p>
-                  • <strong>逼退对手</strong>：在任意下注轮通过下注/加注让其他所有玩家弃牌，无需亮牌即可直接赢走全部底池（赢家也可点击“亮出底牌”秀牌）。
+                  • <strong>逼退对手</strong>：在任意下注轮通过加饼干让其他所有玩家弃牌，无需亮牌即可直接赢走全部饼干池（赢家也可点击“亮出底牌”秀牌）。
                 </p>
               </div>
 
@@ -293,17 +293,17 @@ export function RulesModal({ onClose }: RulesModalProps) {
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 pt-1">
-                  盲注是每手开局前由两位玩家强制投入的初始底池，用来推动对局进行。若建房开启了「每 N 轮升盲」，系统会自动翻倍提升大小盲。
+                  盲注是每手开局前由两位玩家强制放入的初始饼干，用来推动对局进行。若建房开启了「每 N 轮升盲」，系统会自动翻倍提升大小盲饼干数。
                 </p>
               </div>
 
               <div className="rounded-2xl bg-amber-50/70 border border-amber-200/80 p-3.5 space-y-1">
-                <h4 className="font-black text-amber-950">4. 破产观战与房主补码</h4>
+                <h4 className="font-black text-amber-950">4. 饼干吃光观战与房主补充饼干</h4>
                 <p>
-                  • 一手结束后筹码归零的玩家会<strong>自动退出到观战席</strong>（可继续观看公牌与对局）。
+                  • 一手结束后饼干归零的玩家会<strong>自动退出到观战席</strong>（可继续观看公牌与对局）。
                 </p>
                 <p>
-                  • 若房间开启了「允许房主补码」，房主可在顶部<strong>「房主管理」</strong>给破产好友补码，下一手自动重新上桌；终局战绩榜会扣除补码成本计算真实净盈亏。
+                  • 若房间开启了「允许房主补充饼干」，房主可在顶部<strong>「房主管理」</strong>给好友补充饼干，下一手自动重新上桌；终局战绩榜会按总领饼干数精准计算净增减。
                 </p>
               </div>
             </>
@@ -360,11 +360,11 @@ export function RulesModal({ onClose }: RulesModalProps) {
 
               <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
                 <h4 className="font-black text-slate-800">3. 轮到你时的可选操作</h4>
-                <p>• <strong>弃牌（Fold）</strong>：放弃本手牌，不再投入筹码，已投入筹码不退。</p>
-                <p>• <strong>过牌（Check）</strong>：前面无人加注时，不加筹码直接把行动权交给下家。</p>
-                <p>• <strong>跟注（Call）</strong>：补齐与当前最高下注相同的筹码继续留局。</p>
-                <p>• <strong>下注/加注（Bet/Raise）</strong>：提高当前下注额（加注增量需 ≥ 上次加注增量且 ≥ 1 个大盲）。</p>
-                <p>• <strong>全下（All-In）</strong>：将自己剩余的全部筹码一次推入底池。</p>
+                <p>• <strong>弃牌（Fold）</strong>：放弃本手牌，不再放饼干，已放入饼干不退。</p>
+                <p>• <strong>过牌（Check）</strong>：前面无人加注时，不放饼干直接把行动权交给下家。</p>
+                <p>• <strong>跟注（Call）</strong>：补齐与当前最高投入相同的饼干数继续留局。</p>
+                <p>• <strong>下注/加注（Bet/Raise）</strong>：提高当前放入饼干数（加注增量需 ≥ 上次加注增量且 ≥ 1 个大盲）。</p>
+                <p>• <strong>全下（All-In）</strong>：将自己剩余的全部饼干一次推入饼干池。</p>
               </div>
             </>
           )}
@@ -372,7 +372,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
           {tab === 'hands' && (
             <div className="space-y-2">
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-900">
-                牌型从大到小排列（1 最大，10 最小）。注意：德州扑克中<strong>黑桃/红桃/梅花/方块花色完全平等，不比花色大小</strong>！
+                牌型从大到小排列（1 最大，10 最小）。注意：迈阿密扑克中<strong>黑桃/红桃/梅花/方块花色完全平等，不比花色大小</strong>！
               </div>
 
               {HAND_RANKINGS.map((h) => (
@@ -411,53 +411,53 @@ export function RulesModal({ onClose }: RulesModalProps) {
               <div className="rounded-2xl bg-rose-50/75 border border-rose-200/80 p-3.5 space-y-1.5">
                 <h4 className="font-black text-rose-800">1. 什么是 All-In（全下）？</h4>
                 <p>
-                  无论桌上别人加注多少，如果你剩余筹码不够跟注，随时可以选择 <strong>All-In</strong>，把所有剩余筹码推进底池，<strong>你永远不会因为钱少而被迫弃牌</strong>。
+                  无论桌上别人加多少，如果你剩余饼干不够跟注，随时可以选择 <strong>All-In</strong>，把所有剩余饼干推进饼干池，<strong>你永远不会因为饼干少而被迫弃牌</strong>。
                 </p>
                 <p>
-                  当场上所有未弃牌玩家都已 All-In（或仅剩 1 人还有余筹且已跟齐）时，系统会停止后续下注，<strong>自动依次翻开剩余所有公共牌直至摊牌</strong>。
+                  当场上所有未弃牌玩家都已 All-In（或仅剩 1 人还有剩余饼干且已跟齐）时，系统会停止后续下注，<strong>自动依次翻开剩余所有公共牌直至摊牌</strong>。
                 </p>
               </div>
 
               <div className="rounded-2xl bg-emerald-50/80 border border-emerald-100 p-3.5 space-y-2">
                 <h4 className="font-black text-emerald-900">2. 主池与边池（Side Pot）怎么算？</h4>
                 <p>
-                  你最多只能从每位对手身上赢走<strong>与你投入等额的筹码</strong>。当不同筹码量的玩家全下时，系统会自动把底池拆分成「主池」和「边池」分别结算：
+                  你最多只能从每位对手身上赢走<strong>与你投入等量的饼干</strong>。当不同饼干数的玩家全下时，系统会自动把饼干池拆分成「主池」和「边池」分别结算：
                 </p>
                 <div className="rounded-xl bg-white p-3 border border-emerald-200/80 text-xs space-y-1">
                   <div className="font-extrabold text-slate-800">🌰 举例说明：</div>
-                  <p>A 仅剩 100 筹码全下，B 和 C 各投入 300 筹码：</p>
+                  <p>A 仅剩 100 块饼干全下，B 和 C 各放入 300 块饼干：</p>
                   <p>
-                    • <strong>主池 = 100 × 3 = 300</strong>（A、B、C 三人共同争夺）
+                    • <strong>主池 = 100 × 3 = 300 🍪</strong>（A、B、C 三人共同争夺）
                   </p>
                   <p>
-                    • <strong>边池 = 200 × 2 = 400</strong>（仅 B、C 两人争夺，A 不参与）
+                    • <strong>边池 = 200 × 2 = 400 🍪</strong>（仅 B、C 两人争夺，A 不参与）
                   </p>
                   <p className="text-emerald-700 font-semibold pt-0.5">
-                    若最终牌力 A &gt; B &gt; C：A 赢走主池 300，B 赢走边池 400！
+                    若最终牌力 A &gt; B &gt; C：A 赢走主池 300 🍪，B 赢走边池 400 🍪！
                   </p>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  注：如果某位玩家多下注的部分无人跟注，超额筹码会自动退还给该玩家。
+                  注：如果某位玩家多放的饼干无人跟注，超额部分会自动退还给该玩家。
                 </p>
               </div>
 
               <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1.5">
-                <h4 className="font-black text-slate-800">3. 短码 All-In 规则</h4>
+                <h4 className="font-black text-slate-800">3. 少饼干 All-In 规则</h4>
                 <p>
-                  如果一名筹码较少的玩家全下，但全下额比当前最高注多出的部分<strong>小于最小加注增量</strong>，则不视为一次完整加注：本轮已经行动过的其他玩家只能选择<strong>跟注补齐或弃牌</strong>，不能借此重新反加。
+                  如果一名剩余饼干较少的玩家全下，但全下数比当前最高注多出的部分<strong>小于最小加注增量</strong>，则不视为一次完整加注：本轮已经行动过的其他玩家只能选择<strong>跟注补齐或弃牌</strong>，不能借此重新反加。
                 </p>
               </div>
 
               <div className="rounded-2xl bg-amber-50/75 border border-amber-200/80 p-3.5 space-y-1.5">
-                <h4 className="font-black text-amber-950">4. 摊牌比牌与平分底池</h4>
+                <h4 className="font-black text-amber-950">4. 摊牌比牌与平分饼干池</h4>
                 <p>
                   • <strong>比牌顺序</strong>：先比牌型等级 → 同牌型比核心牌点数（如对子大小、三条大小）→ 再比剩余单牌（踢脚 Kicker）大小。
                 </p>
                 <p>
-                  • <strong>只看最佳 5 张</strong>：每人只取 7 张里的最大 5 张牌，第 6、7 张牌不影响胜负；如果公共牌本身就是最大 5 张，大家平分底池。
+                  • <strong>只看最佳 5 张</strong>：每人只取 7 张里的最大 5 张牌，第 6、7 张牌不影响胜负；如果公共牌本身就是最大 5 张，大家平分饼干池。
                 </p>
                 <p>
-                  • <strong>不比花色 & 平分余筹</strong>：牌力完全相同时平分对应底池；若出现无法整除的 1 个余筹，按国际标准规则归属<strong>庄家顺时针方向最近</strong>的赢家。
+                  • <strong>不比花色 & 平分余饼干</strong>：牌力完全相同时平分对应饼干池；若出现无法整除的 1 块余饼干，按规则归属<strong>庄家顺时针方向最近</strong>的赢家。
                 </p>
               </div>
             </>

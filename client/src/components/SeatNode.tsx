@@ -118,8 +118,8 @@ export function SeatNode({
               {player.nickname}
             </span>
           </div>
-          <div className="flex items-center gap-1 text-[11px] sm:text-xs font-extrabold text-emerald-700">
-            <span className="inline-block h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+          <div className="flex items-center gap-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-700">
+            <span className="text-[11px] shrink-0">🍪</span>
             <span className="truncate">{player.chips.toLocaleString()}</span>
           </div>
         </div>

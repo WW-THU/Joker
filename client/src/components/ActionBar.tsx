@@ -62,10 +62,10 @@ export function ActionBar({
         <div className="mb-2.5 rounded-2xl bg-white/95 backdrop-blur-md p-3 shadow-xl border border-emerald-100 animate-card-pop">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold text-slate-500">
-              {options.canBet ? '选择下注总额' : '选择加注至'}
+              {options.canBet ? '选择放入饼干数' : '选择加注至'}
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-400">目标额</span>
+              <span className="text-xs text-slate-400">目标饼干</span>
               <input
                 type="number"
                 min={options.minRaiseTo}
@@ -130,10 +130,10 @@ export function ActionBar({
               }}
               className="flex-1 rounded-xl bg-amber-400 border-b-4 border-amber-600 py-2.5 text-sm font-black text-amber-950 shadow active:border-b-0 active:translate-y-0.5 transition disabled:opacity-50"
             >
-              确认{options.canBet ? '下注' : '加注至'} {clampRaise(raiseAmount)}
+              确认{options.canBet ? '下注' : '加注至'} {clampRaise(raiseAmount)} 🍪
               {clampRaise(raiseAmount) - myCurrentBet > 0 && (
                 <span className="ml-1 text-xs font-bold opacity-80">
-                  (投入 {clampRaise(raiseAmount) - myCurrentBet})
+                  (放 {clampRaise(raiseAmount) - myCurrentBet} 块)
                 </span>
               )}
             </button>

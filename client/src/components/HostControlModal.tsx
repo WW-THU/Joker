@@ -33,7 +33,7 @@ export function HostControlModal({
             </div>
             <div>
               <h3 className="text-lg font-black text-slate-800">房主管理台</h3>
-              <p className="text-xs text-slate-500">管理破产玩家补码与对局进度</p>
+              <p className="text-xs text-slate-500">管理好友补充饼干与对局进度</p>
             </div>
           </div>
           <button
@@ -51,7 +51,7 @@ export function HostControlModal({
             <div className="flex items-center justify-between mb-2.5">
               <h4 className="text-sm font-black text-emerald-900 flex items-center gap-1.5">
                 <Coins className="w-4 h-4 text-amber-500" />
-                破产观战玩家补码（Rebuy）
+                饼干吃光玩家补充饼干
               </h4>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -65,9 +65,9 @@ export function HostControlModal({
             </div>
 
             {!room.config.allowHostRebuy ? (
-              <p className="text-xs text-slate-500">本房间建房时关闭了房主补码功能。</p>
+              <p className="text-xs text-slate-500">本房间建房时关闭了房主补充饼干功能。</p>
             ) : bustedPlayers.length === 0 ? (
-              <p className="text-xs text-slate-500">目前暂无筹码归零的破产玩家。</p>
+              <p className="text-xs text-slate-500">目前暂无饼干吃光的玩家。</p>
             ) : (
               <div className="space-y-2.5">
                 {bustedPlayers.map((p) => (
@@ -83,7 +83,7 @@ export function HostControlModal({
                             {p.nickname}
                           </div>
                           <div className="text-[11px] text-slate-400">
-                            已买入 {p.totalBuyIn} · 补码 {p.rebuyCount} 次
+                            累计领取 {p.totalBuyIn} 🍪 · 补充 {p.rebuyCount} 次
                           </div>
                         </div>
                       </div>
@@ -113,7 +113,7 @@ export function HostControlModal({
                         onClick={() => onRebuy(p.id, getAmount(p.id))}
                         className="rounded-xl bg-amber-400 border-b-2 border-amber-600 px-4 py-1.5 text-xs font-black text-amber-950 active:translate-y-0.5 transition"
                       >
-                        给TA补码
+                        给TA加饼干
                       </button>
                     </div>
                   </div>
@@ -121,7 +121,7 @@ export function HostControlModal({
               </div>
             )}
             <p className="mt-2.5 text-[11px] text-emerald-700/80">
-              说明：若当前手正在发牌中，补码将在下一手自动生效并计入该玩家的总买入成本。
+              说明：若当前手正在发牌中，补充的饼干将在下一手自动生效并计入该玩家的总领饼干数。
             </p>
           </div>
 
@@ -129,7 +129,7 @@ export function HostControlModal({
           <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 text-xs text-slate-600 space-y-1">
             <div className="font-bold text-slate-700 mb-1">当前房间规则</div>
             <div>
-              • 初始本金：{room.config.initialChips} · 当前盲注：{room.currentSmallBlind}/
+              • 每人初始饼干：{room.config.initialChips} 🍪 · 当前盲注：{room.currentSmallBlind}/
               {room.currentBigBlind}
             </div>
             <div>

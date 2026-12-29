@@ -108,18 +108,18 @@ export function HomePage({
       return;
     }
     if (bigBlind < smallBlind) {
-      setLocalError('大盲金额不能小于小盲金额');
+      setLocalError('大盲饼干数不能小于小盲饼干数');
       return;
     }
     if (initialChips < bigBlind * 2) {
-      setLocalError(`初始本金至少需要达到大盲的 2 倍（${bigBlind * 2}）`);
+      setLocalError(`每人初始饼干至少需要达到大盲的 2 倍（${bigBlind * 2} 块）`);
       return;
     }
     setLocalError(null);
     saveProfile({ nickname: cleanName, avatar });
 
     const config: RoomConfig = {
-      roomName: roomName.trim() || '好友德扑局',
+      roomName: roomName.trim() || '一起吃饼干局',
       maxPlayers,
       initialChips,
       smallBlind,
@@ -159,7 +159,7 @@ export function HomePage({
         <div className="text-center mb-6">
           <div className="flex items-center justify-center gap-2 mb-3">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 shadow-sm border border-emerald-100">
-              <span className="text-base">🃏</span>
+              <span className="text-base">🍪</span>
               <span className="text-xs font-black tracking-wide text-emerald-700">
                 免安装 · 手机电脑同步开桌
               </span>
@@ -174,10 +174,10 @@ export function HomePage({
             </button>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-800">
-            Joker <span className="text-emerald-600">好友德扑</span>
+            一起<span className="text-emerald-600">吃饼干</span> 🍪
           </h1>
           <p className="mt-1.5 text-sm text-slate-500">
-            开好友房分享链接，经典德州扑克自动发牌与结算
+            开好友房分享链接，经典迈阿密扑克自动发牌与结算
           </p>
         </div>
 
@@ -321,7 +321,7 @@ export function HomePage({
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Coins className="w-3.5 h-3.5 text-amber-500" />
-                    每人初始本金
+                    每人拥有初始饼干
                   </label>
                   <div className="flex gap-1">
                     {[500, 1000, 2000, 5000].map((v) => (
@@ -353,7 +353,7 @@ export function HomePage({
               {/* Small Blind / Big Blind */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-500">初始小盲 / 大盲</label>
+                  <label className="text-xs font-bold text-slate-500">初始小盲 / 大盲（饼干）</label>
                   <div className="flex gap-1">
                     {[
                       [5, 10],
@@ -541,10 +541,10 @@ export function HomePage({
                   <div>
                     <div className="text-xs font-extrabold text-amber-950 flex items-center gap-1">
                       <RefreshCw className="w-3.5 h-3.5 text-amber-600" />
-                      允许房主补码（Rebuy）
+                      允许房主补充饼干
                     </div>
                     <div className="text-[11px] text-amber-800/80 leading-snug mt-0.5">
-                      输光默认观战，房主可随时给其补码并在下一手回归
+                      饼干吃光默认观战，房主可随时给其补充饼干并在下一手回归
                     </div>
                   </div>
                 </label>
@@ -609,8 +609,8 @@ export function HomePage({
 
         <p className="mt-4 text-center text-[11px] text-slate-400">
           {IS_P2P_MODE
-            ? '支持 2~9 人经典德州扑克 · 好友浏览器直连免服务器 · 对局中房主请保持网页开启'
-            : '支持 2~9 人经典德州扑克 · 服务端权威洗牌防偷牌 · 断线刷新自动重连'}
+            ? '支持 2~9 人经典迈阿密扑克 · 好友直连免服务器 · 对局中房主请保持网页开启'
+            : '支持 2~9 人经典迈阿密扑克 · 服务端权威洗牌防偷牌 · 断线刷新自动重连'}
         </p>
       </div>
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}

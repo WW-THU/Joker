@@ -68,7 +68,7 @@ export function validateRoomConfig(raw: Partial<RoomConfig>): RoomConfig {
   const turnTimeoutSec = [0, 15, 30, 45, 60, 90].includes(Number(raw.turnTimeoutSec))
     ? Number(raw.turnTimeoutSec)
     : Math.max(0, Math.min(180, Math.floor(Number(raw.turnTimeoutSec ?? 0))));
-  const roomName = (raw.roomName ?? '好友德扑局').trim().slice(0, 24) || '好友德扑局';
+  const roomName = (raw.roomName ?? '一起吃饼干局').trim().slice(0, 24) || '一起吃饼干局';
 
   return {
     roomName,
@@ -242,7 +242,7 @@ export class PokerTableEngine {
       return { ok: false, error: '你已经在座位上了' };
     }
     if (player.status === 'busted') {
-      return { ok: false, error: '筹码已用完，请联系房主补码后再入座' };
+      return { ok: false, error: '饼干已吃光，请联系房主补充饼干后再入座' };
     }
     if (this.phase === 'finished') {
       return { ok: false, error: '本场对局已结束' };
@@ -298,10 +298,10 @@ export class PokerTableEngine {
   ): { ok: boolean; error?: string } {
     const host = this.players.get(hostId);
     if (!host || !host.isHost) {
-      return { ok: false, error: '只有房主可以进行补码操作' };
+      return { ok: false, error: '只有房主可以补充饼干' };
     }
     if (!this.config.allowHostRebuy) {
-      return { ok: false, error: '当前房间未开启房主补码功能' };
+      return { ok: false, error: '当前房间未开启房主补充饼干功能' };
     }
     if (this.phase === 'finished') {
       return { ok: false, error: '本场已结束，请重新开局' };
@@ -312,18 +312,18 @@ export class PokerTableEngine {
       return { ok: false, error: '目标玩家不存在' };
     }
     if (target.chips > 0 && target.status !== 'busted') {
-      return { ok: false, error: '只能给已破产观战的玩家补码' };
+      return { ok: false, error: '只能给饼干吃光观战的玩家补充饼干' };
     }
 
     const cleanAmount = Math.floor(Number(amount));
     if (!Number.isFinite(cleanAmount) || cleanAmount < this.config.bigBlind) {
-      return { ok: false, error: `补码金额不能低于大盲（${this.config.bigBlind}）` };
+      return { ok: false, error: `补充饼干数不能低于大盲（${this.config.bigBlind}）` };
     }
 
     if (this.phase === 'playing') {
       target.pendingRebuyAmount += cleanAmount;
       this.addLog(
-        `房主为 ${target.nickname} 补码 ${cleanAmount}（下一手自动上桌）`,
+        `房主为 ${target.nickname} 补充 ${cleanAmount} 块饼干（下一手自动上桌）`,
         'rebuy'
       );
       return { ok: true };
@@ -332,7 +332,7 @@ export class PokerTableEngine {
     // Apply immediately between hands (hand_result or paused_for_rebuy or lobby)
     const seat = this.findFirstFreeSeat(target.lastSeatIndex);
     if (seat === null) {
-      return { ok: false, error: '牌桌已满，暂无空位可供补码回归' };
+      return { ok: false, error: '牌桌已满，暂无空位可供回归' };
     }
     target.chips += cleanAmount;
     target.totalBuyIn += cleanAmount;
@@ -341,7 +341,7 @@ export class PokerTableEngine {
     target.seatIndex = seat;
     target.lastSeatIndex = seat;
     target.status = 'waiting';
-    this.addLog(`房主为 ${target.nickname} 补码 ${cleanAmount}，重返 ${seat + 1} 号位`, 'rebuy');
+    this.addLog(`房主为 ${target.nickname} 补充 ${cleanAmount} 块饼干，重返 ${seat + 1} 号位`, 'rebuy');
     return { ok: true };
   }
 
@@ -363,7 +363,7 @@ export class PokerTableEngine {
           p.seatIndex = seat;
           p.lastSeatIndex = seat;
           p.status = 'waiting';
-          this.addLog(`${p.nickname} 补码 ${p.pendingRebuyAmount} 生效，回到 ${seat + 1} 号位`, 'rebuy');
+          this.addLog(`${p.nickname} 补充的 ${p.pendingRebuyAmount} 块饼干生效，回到 ${seat + 1} 号位`, 'rebuy');
           p.pendingRebuyAmount = 0;
         }
       }
@@ -379,7 +379,7 @@ export class PokerTableEngine {
           p.chips = this.config.initialChips;
           p.totalBuyIn += this.config.initialChips;
           p.status = 'waiting';
-          this.addLog(`${p.nickname} 加入 ${seat + 1} 号位（带入 ${this.config.initialChips}）`, 'system');
+          this.addLog(`${p.nickname} 加入 ${seat + 1} 号位（领取 ${this.config.initialChips} 块饼干）`, 'system');
         }
         p.pendingJoinSeat = null;
       }
@@ -425,10 +425,10 @@ export class PokerTableEngine {
       if (this.config.allowHostRebuy && hasBusted && this.handNumber > 0) {
         this.phase = 'paused_for_rebuy';
         this.turnPlayerId = null;
-        this.addLog('场上仅剩 1 名有筹码玩家，等待房主决定是否补码继续或结束结算', 'system');
+        this.addLog('场上仅剩 1 名有饼干玩家，等待房主决定是否补充饼干继续或结束结算', 'system');
         return { ok: true };
       }
-      this.finishGame('场上仅剩 1 名有筹码玩家，比赛结束');
+      this.finishGame('场上仅剩 1 名有饼干玩家，比赛结束');
       return { ok: true };
     }
 
@@ -713,7 +713,7 @@ export class PokerTableEngine {
         if (!Number.isFinite(desired) || desired < options.minRaiseTo || desired > options.maxRaiseTo) {
           return {
             ok: false,
-            error: `下注金额需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
+            error: `下注饼干数需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
           };
         }
         const added = desired - player.currentBet;
@@ -744,7 +744,7 @@ export class PokerTableEngine {
         if (!Number.isFinite(desired) || desired < options.minRaiseTo || desired > options.maxRaiseTo) {
           return {
             ok: false,
-            error: `加注目标额需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
+            error: `加注目标饼干数需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
           };
         }
         const raiseDiff = desired - this.currentBetToMatch;
@@ -770,7 +770,7 @@ export class PokerTableEngine {
       }
       case 'all_in': {
         if (!options.canAllIn) {
-          return { ok: false, error: '当前没有剩余筹码' };
+          return { ok: false, error: '当前没有剩余饼干' };
         }
         const added = player.chips;
         const newTotal = player.currentBet + added;
@@ -1013,7 +1013,7 @@ export class PokerTableEngine {
           ]
         : [];
 
-    this.addLog(`${winner.nickname} 赢得底池 ${totalPotWon}（其余玩家弃牌）`, 'win');
+    this.addLog(`${winner.nickname} 赢得饼干池 ${totalPotWon} 块（其余玩家弃牌）`, 'win');
     this.finalizeHandResult(true, payouts, [winner.id]);
   }
 
@@ -1079,7 +1079,7 @@ export class PokerTableEngine {
       const potLabel = payout.potIndex === 0 ? '主池' : `边池${payout.potIndex}`;
       const handText = payout.handLabelZh ? `（${payout.handLabelZh}）` : '';
       this.addLog(
-        `${payout.winnerNames.join('、')} 赢得${potLabel} ${payout.amount}${handText}`,
+        `${payout.winnerNames.join('、')} 赢得${potLabel} ${payout.amount} 块饼干${handText}`,
         'win'
       );
     }
@@ -1104,7 +1104,7 @@ export class PokerTableEngine {
         p.status = 'busted';
         bustedPlayerIds.push(p.id);
         bustedPlayerNames.push(p.nickname);
-        this.addLog(`${p.nickname} 筹码输光，自动退出观战`, 'system');
+        this.addLog(`${p.nickname} 饼干吃光了，自动退出观战`, 'system');
       } else if (p.seatIndex !== null && p.chips > 0) {
         p.currentBet = 0;
       }

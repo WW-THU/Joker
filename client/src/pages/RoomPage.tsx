@@ -382,7 +382,7 @@ export function RoomPage({
             type="button"
             onClick={() => setRulesOpen(true)}
             className="flex items-center gap-1 h-9 px-2.5 sm:px-3 rounded-2xl bg-white/90 text-emerald-700 text-xs font-extrabold shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
-            title="查看德州扑克规则"
+            title="查看迈阿密扑克规则"
           >
             <BookOpen className="w-4 h-4 shrink-0" />
             <span>规则</span>
@@ -441,7 +441,7 @@ export function RoomPage({
                 <div className="relative z-10 text-center max-w-xs sm:max-w-sm">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-emerald-50 backdrop-blur-xs mb-2">
                     <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    初始本金 {room.config.initialChips} · 盲注 {room.config.smallBlind}/
+                    每人 {room.config.initialChips} 块饼干 · 盲注 {room.config.smallBlind}/
                     {room.config.bigBlind}
                   </div>
                   <h2 className="text-lg sm:text-2xl font-black text-white drop-shadow-xs">
@@ -486,12 +486,12 @@ export function RoomPage({
               ) : room.phase === 'paused_for_rebuy' ? (
                 <div className="relative z-10 rounded-3xl bg-white/95 p-4 sm:p-5 text-center shadow-xl max-w-xs sm:max-w-sm border border-amber-200 animate-card-pop">
                   <div className="text-base font-black text-slate-800 mb-1">
-                    场上仅剩 1 名有筹码玩家
+                    场上仅剩 1 名有饼干的玩家
                   </div>
                   <p className="text-xs text-slate-500 mb-3">
                     {selfPlayer?.isHost
-                      ? '你可以给破产好友补码后继续下一手，或直接结束并查看总战绩。'
-                      : '等待房主决定是否给破产玩家补码继续或结束结算…'}
+                      ? '你可以给吃光饼干的好友补充饼干后继续下一手，或直接结束并查看总战绩。'
+                      : '等待房主决定是否给好友补充饼干继续或结束结算…'}
                   </p>
                   {selfPlayer?.isHost && (
                     <div className="flex flex-wrap justify-center gap-2">
@@ -500,7 +500,7 @@ export function RoomPage({
                         onClick={() => setHostModalOpen(true)}
                         className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-amber-950 shadow-xs"
                       >
-                        给好友补码
+                        给好友加饼干
                       </button>
                       {seatedPlayers.filter((p) => p.chips > 0).length >= 2 && (
                         <button
@@ -527,7 +527,7 @@ export function RoomPage({
                   <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5">
                     <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/65 px-3.5 py-1 text-xs sm:text-sm font-black text-amber-300 shadow backdrop-blur-xs border border-white/10">
                       <Coins className="w-3.5 h-3.5 text-amber-400" />
-                      <span>总底池 {room.potTotal.toLocaleString()}</span>
+                      <span>饼干池 {room.potTotal.toLocaleString()} 🍪</span>
                     </div>
                     {room.pots.length > 1 &&
                       room.pots.map((pot, idx) => (
@@ -579,7 +579,7 @@ export function RoomPage({
                         </div>
                         {room.lastHandResult.bustedPlayerNames.length > 0 && (
                           <div className="text-[11px] font-bold text-rose-500 mt-0.5">
-                            {room.lastHandResult.bustedPlayerNames.join('、')} 筹码归零，转入观战席
+                            {room.lastHandResult.bustedPlayerNames.join('、')} 饼干吃光，转入观战席
                           </div>
                         )}
                       </div>
@@ -658,9 +658,9 @@ export function RoomPage({
             >
               <span>{s.avatar}</span>
               <span>{s.nickname}</span>
-              {s.status === 'busted' && <span className="text-[10px]">(已破产)</span>}
+              {s.status === 'busted' && <span className="text-[10px]">(饼干吃光)</span>}
               {s.pendingRebuyAmount > 0 && (
-                <span className="text-[10px] text-amber-600">下局补码+{s.pendingRebuyAmount}</span>
+                <span className="text-[10px] text-amber-600">下局+{s.pendingRebuyAmount}🍪</span>
               )}
               {selfPlayer?.isHost && room.config.allowHostRebuy && s.status === 'busted' && (
                 <button
@@ -668,7 +668,7 @@ export function RoomPage({
                   onClick={() => setHostModalOpen(true)}
                   className="ml-0.5 rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-black text-amber-950"
                 >
-                  补码
+                  加饼干
                 </button>
               )}
             </span>
@@ -740,9 +740,9 @@ export function RoomPage({
                     )}
                   </div>
                   <div className="mt-0.5 flex items-center gap-2 text-xs font-black text-emerald-700">
-                    <span>筹码 {selfPlayer.chips.toLocaleString()}</span>
+                    <span>🍪 {selfPlayer.chips.toLocaleString()} 饼干</span>
                     {selfPlayer.currentBet > 0 && (
-                      <span className="text-amber-600">本轮已下 {selfPlayer.currentBet}</span>
+                      <span className="text-amber-600">本轮已放 {selfPlayer.currentBet} 🍪</span>
                     )}
                     {selfPlayer.evaluatedHand && (
                       <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">
@@ -801,18 +801,18 @@ export function RoomPage({
               <div className="min-w-0">
                 <div className="text-sm font-black text-slate-700">
                   {selfPlayer?.status === 'busted'
-                    ? '筹码已输光 · 自动观战中'
+                    ? '饼干已吃光 · 自动观战中'
                     : '观战模式'}
                 </div>
                 <div className="text-xs text-slate-500 truncate">
                   {selfPlayer?.status === 'busted'
                     ? selfPlayer.pendingRebuyAmount > 0
-                      ? `房主已为你补码 ${selfPlayer.pendingRebuyAmount}，将在下一手自动回归！`
+                      ? `房主已为你补充 ${selfPlayer.pendingRebuyAmount} 块饼干，将在下一手自动回归！`
                       : room.config.allowHostRebuy
-                        ? '本房间支持补码，可请房主在「房主管理」中为你补码回归'
+                        ? '本房间支持补充饼干，可请房主在「房主管理」中为你加饼干回归'
                         : '可继续观看好友精彩对局直至结算'
                     : selfPlayer?.pendingJoinSeat !== null
-                      ? '已预约空位，将在下一手自动带入筹码上桌！'
+                      ? '已预约空位，将在下一手自动领取饼干上桌！'
                       : '当前正在观战，有空位时可随时申请入座'}
                 </div>
               </div>

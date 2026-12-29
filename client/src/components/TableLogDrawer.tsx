@@ -41,7 +41,7 @@ export function TableLogDrawer({ room, onClose }: TableLogDrawerProps) {
                 >
                   <span>{p.avatar}</span>
                   <span>{p.nickname}</span>
-                  <span className="text-emerald-600">{p.chips}</span>
+                  <span className="text-emerald-600">🍪{p.chips}</span>
                 </span>
               ))}
           </div>
@@ -61,10 +61,10 @@ export function TableLogDrawer({ room, onClose }: TableLogDrawerProps) {
                     <span>{p.avatar}</span>
                     <span>{p.nickname}</span>
                     {p.status === 'busted' && (
-                      <span className="text-[10px] text-rose-500 font-bold">已破产</span>
+                      <span className="text-[10px] text-rose-500 font-bold">饼干吃光</span>
                     )}
                     {p.pendingRebuyAmount > 0 && (
-                      <span className="text-[10px] text-amber-600 font-bold">下局补码</span>
+                      <span className="text-[10px] text-amber-600 font-bold">下局加饼干</span>
                     )}
                     {p.pendingJoinSeat !== null && (
                       <span className="text-[10px] text-emerald-600 font-bold">下局入座</span>

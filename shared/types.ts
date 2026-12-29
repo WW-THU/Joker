@@ -43,7 +43,7 @@ export interface RoomConfig {
 }
 
 export const DEFAULT_ROOM_CONFIG: RoomConfig = {
-  roomName: '好友德扑局',
+  roomName: '一起吃饼干局',
   maxPlayers: 9,
   initialChips: 1000,
   smallBlind: 10,

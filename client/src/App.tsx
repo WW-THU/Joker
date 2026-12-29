@@ -179,7 +179,7 @@ export default function App() {
   const handleRebuy = async (targetPlayerId: string, amount: number) => {
     const res = await getRoomTransport().rebuy({ targetPlayerId, amount });
     if (!res.ok && res.error) showToast(res.error);
-    else showToast('补码成功！');
+    else showToast('已成功补充饼干！');
   };
 
   const handleEndGame = async () => {

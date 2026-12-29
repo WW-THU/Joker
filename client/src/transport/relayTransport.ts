@@ -775,7 +775,7 @@ export class RelayRoomTransport implements RoomTransport {
       if (res.ok) this.broadcastHostState();
       return res;
     }
-    return { ok: false, error: '只有房主可以进行补码操作' };
+    return { ok: false, error: '只有房主可以补充饼干' };
   }
 
   public async endGame(): Promise<SimpleAck> {
