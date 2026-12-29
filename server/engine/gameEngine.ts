@@ -16,6 +16,7 @@ import {
   type SettlementEntry,
   type Street,
 } from '../../shared/types.js';
+import { filterSensitiveText } from '../../shared/contentFilter.js';
 import { formatCard, shuffleDeck } from './deck.js';
 import { evaluateBestHand } from './evaluator.js';
 import { calculatePots, distributePots } from './pots.js';
@@ -69,7 +70,8 @@ export function validateRoomConfig(raw: Partial<RoomConfig>): RoomConfig {
   const turnTimeoutSec = [0, 15, 30, 45, 60, 90].includes(Number(raw.turnTimeoutSec))
     ? Number(raw.turnTimeoutSec)
     : Math.max(0, Math.min(180, Math.floor(Number(raw.turnTimeoutSec ?? 0))));
-  const roomName = (raw.roomName ?? '一起吃饼干局').trim().slice(0, 24) || '一起吃饼干局';
+  const roomName =
+    filterSensitiveText((raw.roomName ?? '一起吃饼干局').trim().slice(0, 24)) || '一起吃饼干局';
 
   return {
     roomName,
@@ -143,7 +145,7 @@ export class PokerTableEngine {
   public addChatMessage(playerId: string, rawText: string): { ok: boolean; error?: string } {
     const player = this.players.get(playerId);
     if (!player) return { ok: false, error: '玩家不存在' };
-    const text = (rawText ?? '').trim().slice(0, 120);
+    const text = filterSensitiveText((rawText ?? '').trim().slice(0, 120));
     if (!text) return { ok: false, error: '消息不能为空' };
     this.chatSeq += 1;
     this.chatMessages.push({
@@ -224,7 +226,7 @@ export class PokerTableEngine {
     const player: InternalPlayer = {
       id: params.id,
       token: params.token,
-      nickname: params.nickname.trim().slice(0, 16) || '玩家',
+      nickname: filterSensitiveText(params.nickname.trim().slice(0, 16)) || '玩家',
       avatar: params.avatar || '🦊',
       isHost: params.isHost,
       connected: true,
