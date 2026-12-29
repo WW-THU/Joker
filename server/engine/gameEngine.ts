@@ -59,7 +59,7 @@ export function validateRoomConfig(raw: Partial<RoomConfig>): RoomConfig {
   const maxPlayers = Math.min(9, Math.max(2, Math.floor(Number(raw.maxPlayers ?? 9))));
   const smallBlind = Math.max(1, Math.floor(Number(raw.smallBlind ?? 10)));
   const bigBlind = Math.max(smallBlind, Math.floor(Number(raw.bigBlind ?? smallBlind * 2)));
-  const initialChips = Math.max(bigBlind * 2, Math.floor(Number(raw.initialChips ?? 1000)));
+  const initialChips = Math.max(bigBlind * 2, Math.floor(Number(raw.initialChips ?? 520)));
   const blindMode = raw.blindMode === 'escalating' ? 'escalating' : 'fixed';
   const blindIntervalHands = Math.max(1, Math.min(200, Math.floor(Number(raw.blindIntervalHands ?? 10))));
   const totalHands =

@@ -324,7 +324,7 @@ export function HomePage({
                     每人拥有初始饼干
                   </label>
                   <div className="flex gap-1">
-                    {[500, 1000, 2000, 5000].map((v) => (
+                    {[520, 1000, 2000, 5000].map((v) => (
                       <button
                         key={v}
                         type="button"
