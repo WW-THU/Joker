@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Card, PlayerActionType, PlayerView, RoomStateView } from '@shared/types';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { Card, ChatMessage, PlayerActionType, PlayerView, RoomStateView } from '@shared/types';
 import {
   ArrowLeft,
   BookOpen,
   Coins,
   Crown,
   Eye,
+  MessageCircle,
   Play,
   ScrollText,
+  Send,
   Share2,
   SkipForward,
   Sparkles,
@@ -16,6 +18,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ActionBar } from '../components/ActionBar';
+import { ChatPanel } from '../components/ChatPanel';
 import { HostControlModal } from '../components/HostControlModal';
 import { PlayingCard } from '../components/PlayingCard';
 import { RulesModal } from '../components/RulesModal';
@@ -163,6 +166,7 @@ interface RoomPageProps {
   onEndGame: () => void;
   onResetGame: () => void;
   onShowCards: () => void;
+  onSendChat: (text: string) => void;
   onLeaveRoom: () => void;
 }
 
@@ -179,12 +183,18 @@ export function RoomPage({
   onEndGame,
   onResetGame,
   onShowCards,
+  onSendChat,
   onLeaveRoom,
 }: RoomPageProps) {
   const [shareOpen, setShareOpen] = useState(false);
   const [hostModalOpen, setHostModalOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [quickChatText, setQuickChatText] = useState('');
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [floatingChats, setFloatingChats] = useState<ChatMessage[]>([]);
+  const [isDealingAnim, setIsDealingAnim] = useState(false);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -192,6 +202,10 @@ export function RoomPage({
   const prevBoardLenRef = useRef(room.communityCards.length);
   const prevTurnRef = useRef(room.turnPlayerId);
   const prevPhaseRef = useRef(room.phase);
+  const prevChatCountRef = useRef(room.chatMessages?.length ?? 0);
+  const seenChatIdsRef = useRef<Set<string>>(
+    new Set((room.chatMessages ?? []).map((m) => m.id))
+  );
 
   // Tick timer every 300ms when countdowns are active
   useEffect(() => {
@@ -200,12 +214,14 @@ export function RoomPage({
     return () => window.clearInterval(id);
   }, [room.turnDeadline, room.autoNextHandAt]);
 
-  // Subtle sound effects on key transitions
+  // Subtle sound effects & start-of-hand dealing animation
   useEffect(() => {
-    if (
-      room.handNumber > prevHandRef.current ||
-      room.communityCards.length > prevBoardLenRef.current
-    ) {
+    let dealTimer: number | undefined;
+    if (room.handNumber > prevHandRef.current && room.phase === 'playing') {
+      setIsDealingAnim(true);
+      soundEngine.playDeal();
+      dealTimer = window.setTimeout(() => setIsDealingAnim(false), 1050);
+    } else if (room.communityCards.length > prevBoardLenRef.current) {
       soundEngine.playDeal();
     }
     if (room.turnPlayerId === room.selfId && prevTurnRef.current !== room.selfId) {
@@ -218,7 +234,40 @@ export function RoomPage({
     prevBoardLenRef.current = room.communityCards.length;
     prevTurnRef.current = room.turnPlayerId;
     prevPhaseRef.current = room.phase;
+    return () => {
+      if (dealTimer) window.clearTimeout(dealTimer);
+    };
   }, [room.handNumber, room.communityCards.length, room.turnPlayerId, room.selfId, room.phase]);
+
+  // Track incoming chat messages for floating bubbles & unread counter
+  useEffect(() => {
+    const msgs = room.chatMessages ?? [];
+    const newOnes = msgs.filter((m) => !seenChatIdsRef.current.has(m.id));
+    if (newOnes.length === 0) return;
+
+    for (const m of newOnes) {
+      seenChatIdsRef.current.add(m.id);
+    }
+
+    if (!chatOpen) {
+      const fromOthers = newOnes.filter((m) => m.senderId !== room.selfId).length;
+      if (fromOthers > 0) {
+        setUnreadChatCount((c) => c + fromOthers);
+      }
+      setFloatingChats((prev) => [...prev, ...newOnes].slice(-3));
+      const idsToRemove = new Set(newOnes.map((m) => m.id));
+      window.setTimeout(() => {
+        setFloatingChats((prev) => prev.filter((item) => !idsToRemove.has(item.id)));
+      }, 4500);
+    }
+    prevChatCountRef.current = msgs.length;
+  }, [room.chatMessages, chatOpen, room.selfId]);
+
+  useEffect(() => {
+    if (chatOpen) {
+      setUnreadChatCount(0);
+    }
+  }, [chatOpen]);
 
   const selfPlayer = useMemo(
     () => room.players.find((p) => p.id === room.selfId) ?? null,
@@ -296,6 +345,29 @@ export function RoomPage({
   };
 
   const compactSeats = tablePositionedPlayers.length >= 5;
+
+  // Compute flying card animation vectors (px offsets from center of felt)
+  const dealingTargets = useMemo(() => {
+    const targets: Array<{ id: string; dx: number; dy: number }> = tablePositionedPlayers.map(
+      ({ player, pos }) => ({
+        id: player.id,
+        dx: Math.round((pos.x - 50) * 3.1),
+        dy: Math.round((pos.y - 50) * 2.6),
+      })
+    );
+    if (selfIsSeated && selfPlayer) {
+      targets.push({ id: selfPlayer.id, dx: 0, dy: 140 });
+    }
+    return targets;
+  }, [tablePositionedPlayers, selfIsSeated, selfPlayer]);
+
+  const handleQuickChatSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = quickChatText.trim();
+    if (!clean) return;
+    onSendChat(clean);
+    setQuickChatText('');
+  };
 
   return (
     <div className="h-dvh w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#E7F5EE] via-[#EEF8F3] to-[#DFEFE7]">
@@ -386,6 +458,20 @@ export function RoomPage({
           >
             <BookOpen className="w-4 h-4 shrink-0" />
             <span>规则</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="relative flex h-9 w-9 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
+            title="房间聊天"
+          >
+            <MessageCircle className="w-4 h-4 text-emerald-600" />
+            {unreadChatCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white shadow">
+                {unreadChatCount > 9 ? '9+' : unreadChatCount}
+              </span>
+            )}
           </button>
 
           <button
@@ -607,12 +693,16 @@ export function RoomPage({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {autoNextSec !== null && (
-                          <span className="rounded-full bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100">
-                            {autoNextSec}s 后自动下一手
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {autoNextSec !== null && autoNextSec <= 3 ? (
+                          <span className="rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-3.5 py-1 text-xs font-black text-amber-950 shadow-md border border-white animate-pulse">
+                            ✨ 即将开始下一轮发牌… ({autoNextSec}s)
                           </span>
-                        )}
+                        ) : autoNextSec !== null ? (
+                          <span className="rounded-full bg-emerald-950/65 px-3 py-1 text-[11px] font-bold text-emerald-100">
+                            开牌展示中 · {autoNextSec}s 后开始下一轮
+                          </span>
+                        ) : null}
                         {selfPlayer?.isHost && (
                           <button
                             type="button"
@@ -620,7 +710,7 @@ export function RoomPage({
                             className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black text-amber-950 shadow hover:bg-amber-300 transition flex items-center gap-1"
                           >
                             <SkipForward className="w-3 h-3" />
-                            立刻下一手
+                            立刻下一轮
                           </button>
                         )}
                         {room.canShowCards && (
@@ -639,6 +729,62 @@ export function RoomPage({
               )}
             </div>
           </div>
+
+          {/* Start-of-Hand Card Dealing Animation Overlay */}
+          {isDealingAnim && dealingTargets.length > 0 && (
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+              <div className="relative">
+                {/* Center deck indicator */}
+                <div className="flex flex-col items-center">
+                  <div className="relative">
+                    <PlayingCard faceDown size="sm" />
+                  </div>
+                  <span className="mt-1.5 rounded-full bg-amber-400/95 px-2.5 py-0.5 text-[11px] font-black text-amber-950 shadow">
+                    第 {room.handNumber} 轮发牌中…
+                  </span>
+                </div>
+
+                {/* Flying cards to every seated player (2 cards per player, staggered) */}
+                {[0, 1].map((round) =>
+                  dealingTargets.map((target, idx) => {
+                    const delayMs = (round * dealingTargets.length + idx) * 65;
+                    const style = {
+                      '--dx': `${target.dx}px`,
+                      '--dy': `${target.dy}px`,
+                      animationDelay: `${delayMs}ms`,
+                    } as CSSProperties;
+                    return (
+                      <div
+                        key={`${round}-${target.id}`}
+                        style={style}
+                        className="animate-deal-fly absolute left-1/2 top-1/2"
+                      >
+                        <PlayingCard faceDown size="xs" />
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Floating Incoming Chat Bubbles */}
+          {floatingChats.length > 0 && !chatOpen && (
+            <div className="pointer-events-none absolute bottom-1 left-1 sm:left-3 z-30 flex flex-col gap-1 max-w-[75%] sm:max-w-xs">
+              {floatingChats.map((msg) => (
+                <button
+                  key={msg.id}
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="pointer-events-auto text-left inline-flex items-center gap-1.5 rounded-2xl bg-slate-900/75 backdrop-blur-xs px-3 py-1.5 text-xs text-white shadow-md animate-card-pop"
+                >
+                  <span className="shrink-0">{msg.senderAvatar}</span>
+                  <span className="font-bold text-amber-300 shrink-0">{msg.senderName}:</span>
+                  <span className="truncate">{msg.text}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Positioned Seats Overlay */}
           {tablePositionedPlayers.map(({ player, pos }) => (
@@ -878,6 +1024,43 @@ export function RoomPage({
               )}
           </div>
         )}
+
+        {/* Always-Ready In-Room Text Chat Input Bar */}
+        <form
+          onSubmit={handleQuickChatSubmit}
+          className="max-w-3xl mx-auto mt-2 pt-2 border-t border-emerald-100/80 flex items-center gap-1.5"
+        >
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="relative flex h-8 px-2.5 shrink-0 items-center gap-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold hover:bg-emerald-100 transition"
+            title="查看全部聊天记录与快捷表情"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">聊天记录</span>
+            {unreadChatCount > 0 && (
+              <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white">
+                {unreadChatCount > 9 ? '9+' : unreadChatCount}
+              </span>
+            )}
+          </button>
+          <input
+            type="text"
+            maxLength={120}
+            value={quickChatText}
+            onChange={(e) => setQuickChatText(e.target.value)}
+            placeholder="发句话给全桌好友…（支持回车发送）"
+            className="flex-1 min-w-0 h-8 rounded-xl border border-slate-200 bg-slate-50/90 px-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+          />
+          <button
+            type="submit"
+            disabled={!quickChatText.trim()}
+            className="flex h-8 px-3 shrink-0 items-center gap-1 rounded-xl bg-emerald-500 text-xs font-extrabold text-white shadow-2xs hover:bg-emerald-600 active:scale-95 transition disabled:opacity-40"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>发送</span>
+          </button>
+        </form>
       </footer>
 
       {/* Modals & Drawers */}
@@ -902,6 +1085,15 @@ export function RoomPage({
       {logOpen && <TableLogDrawer room={room} onClose={() => setLogOpen(false)} />}
 
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
+
+      {chatOpen && (
+        <ChatPanel
+          messages={room.chatMessages ?? []}
+          selfId={room.selfId}
+          onSend={onSendChat}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
 
       {room.phase === 'finished' && room.settlement && (
         <SettlementModal

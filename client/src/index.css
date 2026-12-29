@@ -81,6 +81,29 @@
   animation: gentleBob 1.1s ease-in-out infinite;
 }
 
+@keyframes dealFly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.75) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.95) rotate(-6deg);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.82) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.65) rotate(16deg);
+  }
+}
+
+.animate-deal-fly {
+  animation: dealFly 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Custom range slider for raise bar */
 input[type="range"].poker-slider {
   -webkit-appearance: none;

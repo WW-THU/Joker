@@ -30,5 +30,6 @@ export interface RoomTransport {
   endGame(): Promise<SimpleAck>;
   resetGame(newConfig?: Partial<RoomConfig>): Promise<SimpleAck>;
   showCards(): Promise<{ ok: boolean }>;
+  sendChat(text: string): Promise<SimpleAck>;
   leaveRoom(): void;
 }

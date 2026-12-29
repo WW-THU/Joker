@@ -15,7 +15,7 @@ import type { RoomTransport, SimpleAck } from './types';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const TOPIC_PREFIX = 'joker-holdem-2026-v1';
-const AUTO_NEXT_HAND_MS = 5000;
+const AUTO_NEXT_HAND_MS = 15000;
 const AUTO_RUNOUT_STEP_MS = 1100;
 const GUEST_HEARTBEAT_MS = 12000;
 const GUEST_OFFLINE_TIMEOUT_MS = 40000;
@@ -438,6 +438,15 @@ export class RelayRoomTransport implements RoomTransport {
         return;
       }
 
+      case 'room:chat': {
+        const pid = this.clientToPlayer.get(msg.clientId);
+        if (!pid) return reply({ ok: false, error: '未加入房间' });
+        const res = engine.addChatMessage(pid, String(msg.payload ?? ''));
+        reply(res);
+        if (res.ok) this.broadcastHostState();
+        return;
+      }
+
       case 'room:leave': {
         const pid = this.clientToPlayer.get(msg.clientId);
         if (pid) {
@@ -805,6 +814,15 @@ export class RelayRoomTransport implements RoomTransport {
       return { ok };
     }
     return this.sendGuestRequest<{ ok: boolean }>('room:show_cards');
+  }
+
+  public async sendChat(text: string): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const res = this.engine.addChatMessage(this.hostPlayerId, text);
+      if (res.ok) this.broadcastHostState();
+      return res;
+    }
+    return this.sendGuestRequest<SimpleAck>('room:chat', text);
   }
 
   public leaveRoom(): void {

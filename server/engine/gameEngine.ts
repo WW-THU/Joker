@@ -2,6 +2,7 @@ import {
   type ActionLogEntry,
   type ActionOptions,
   type Card,
+  type ChatMessage,
   type EvaluatedHand,
   type HandResultSummary,
   type PlayerActionType,
@@ -107,10 +108,12 @@ export class PokerTableEngine {
   public lastHandResult: HandResultSummary | null = null;
   public settlement: SettlementEntry[] | null = null;
   public logs: ActionLogEntry[] = [];
+  public chatMessages: ChatMessage[] = [];
   public revealedPlayerIds = new Set<string>();
   public foldWinnerId: string | null = null;
 
   private logSeq = 0;
+  private chatSeq = 0;
   private readonly shuffleFn: () => Card[];
 
   constructor(
@@ -135,6 +138,26 @@ export class PokerTableEngine {
     if (this.logs.length > 120) {
       this.logs = this.logs.slice(-120);
     }
+  }
+
+  public addChatMessage(playerId: string, rawText: string): { ok: boolean; error?: string } {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, error: '玩家不存在' };
+    const text = (rawText ?? '').trim().slice(0, 120);
+    if (!text) return { ok: false, error: '消息不能为空' };
+    this.chatSeq += 1;
+    this.chatMessages.push({
+      id: `chat-${Date.now()}-${this.chatSeq}`,
+      senderId: player.id,
+      senderName: player.nickname,
+      senderAvatar: player.avatar,
+      text,
+      timestamp: Date.now(),
+    });
+    if (this.chatMessages.length > 80) {
+      this.chatMessages = this.chatMessages.slice(-80);
+    }
+    return { ok: true };
   }
 
   public getBlindInfo(handNum: number = Math.max(1, this.handNumber)): BlindScheduleInfo {
@@ -1316,6 +1339,7 @@ export class PokerTableEngine {
       lastHandResult: this.lastHandResult,
       settlement: this.settlement,
       logs: this.logs.slice(-50),
+      chatMessages: this.chatMessages.slice(-60),
       autoNextHandAt: extras?.autoNextHandAt ?? null,
       canShowCards:
         this.phase === 'hand_result' &&

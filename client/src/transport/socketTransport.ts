@@ -87,6 +87,10 @@ export class SocketRoomTransport implements RoomTransport {
     return emitWithAck<{ ok: boolean }>('room:show_cards');
   }
 
+  public sendChat(text: string): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:chat', text);
+  }
+
   public leaveRoom(): void {
     getSocket().emit('room:leave');
   }

@@ -197,6 +197,11 @@ export default function App() {
     if (res.ok) showToast('已向全桌亮出底牌');
   };
 
+  const handleSendChat = async (text: string) => {
+    const res = await getRoomTransport().sendChat(text);
+    if (!res.ok && res.error) showToast(res.error);
+  };
+
   const handleLeaveRoom = () => {
     getRoomTransport().leaveRoom();
     navigateHome();
@@ -226,6 +231,7 @@ export default function App() {
         onEndGame={handleEndGame}
         onResetGame={handleResetGame}
         onShowCards={handleShowCards}
+        onSendChat={handleSendChat}
         onLeaveRoom={handleLeaveRoom}
       />
     );

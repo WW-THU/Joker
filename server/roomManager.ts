@@ -12,7 +12,7 @@ import type {
 import { PokerTableEngine } from './engine/gameEngine.js';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const AUTO_NEXT_HAND_MS = 5000;
+const AUTO_NEXT_HAND_MS = 15000;
 const AUTO_RUNOUT_STEP_MS = 1100;
 const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 
@@ -477,6 +477,14 @@ export class RoomManager {
       const ok = ctx.room.engine.showFoldWinnerCards(ctx.playerId);
       if (ok) this.broadcastRoomState(ctx.room);
       cb?.({ ok });
+    });
+
+    socket.on('room:chat', (text: string, cb?: (res: { ok: boolean; error?: string }) => void) => {
+      const ctx = this.getRoomAndPlayer(socket);
+      if (!ctx) return cb?.({ ok: false, error: '未加入房间' });
+      const res = ctx.room.engine.addChatMessage(ctx.playerId, text);
+      if (res.ok) this.broadcastRoomState(ctx.room);
+      cb?.(res);
     });
 
     socket.on(

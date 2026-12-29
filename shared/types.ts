@@ -166,6 +166,15 @@ export interface ActionLogEntry {
   type: 'system' | 'action' | 'deal' | 'win' | 'rebuy';
 }
 
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  text: string;
+  timestamp: number;
+}
+
 export interface RoomStateView {
   roomCode: string;
   config: RoomConfig;
@@ -190,6 +199,7 @@ export interface RoomStateView {
   lastHandResult: HandResultSummary | null;
   settlement: SettlementEntry[] | null;
   logs: ActionLogEntry[];
+  chatMessages: ChatMessage[];
   autoNextHandAt: number | null;
   canShowCards: boolean;
 }
