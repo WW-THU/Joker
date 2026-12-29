@@ -1,0 +1,854 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Card, PlayerActionType, PlayerView, RoomStateView } from '@shared/types';
+import {
+  ArrowLeft,
+  Coins,
+  Crown,
+  Eye,
+  Play,
+  ScrollText,
+  Share2,
+  SkipForward,
+  Sparkles,
+  UserPlus,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { ActionBar } from '../components/ActionBar';
+import { HostControlModal } from '../components/HostControlModal';
+import { PlayingCard } from '../components/PlayingCard';
+import { SeatNode } from '../components/SeatNode';
+import { SettlementModal } from '../components/SettlementModal';
+import { ShareModal } from '../components/ShareModal';
+import { TableLogDrawer } from '../components/TableLogDrawer';
+import { soundEngine } from '../utils/sound';
+
+// Clockwise visual coordinates (%) for opponent seats around the oval felt
+const OPPONENT_LAYOUTS: Record<number, Array<{ x: number; y: number }>> = {
+  1: [{ x: 50, y: 12 }],
+  2: [
+    { x: 24, y: 16 },
+    { x: 76, y: 16 },
+  ],
+  3: [
+    { x: 14, y: 46 },
+    { x: 50, y: 10 },
+    { x: 86, y: 46 },
+  ],
+  4: [
+    { x: 14, y: 54 },
+    { x: 25, y: 13 },
+    { x: 75, y: 13 },
+    { x: 86, y: 54 },
+  ],
+  5: [
+    { x: 13, y: 60 },
+    { x: 16, y: 20 },
+    { x: 50, y: 9 },
+    { x: 84, y: 20 },
+    { x: 87, y: 60 },
+  ],
+  6: [
+    { x: 13, y: 64 },
+    { x: 14, y: 26 },
+    { x: 35, y: 9 },
+    { x: 65, y: 9 },
+    { x: 86, y: 26 },
+    { x: 87, y: 64 },
+  ],
+  7: [
+    { x: 13, y: 68 },
+    { x: 12, y: 36 },
+    { x: 26, y: 11 },
+    { x: 50, y: 8 },
+    { x: 74, y: 11 },
+    { x: 88, y: 36 },
+    { x: 87, y: 68 },
+  ],
+  8: [
+    { x: 13, y: 70 },
+    { x: 11, y: 40 },
+    { x: 22, y: 14 },
+    { x: 40, y: 8 },
+    { x: 60, y: 8 },
+    { x: 78, y: 14 },
+    { x: 89, y: 40 },
+    { x: 87, y: 70 },
+  ],
+};
+
+// When viewer is spectating, arrange all seated players around the full oval including bottom
+const SPECTATOR_FULL_LAYOUTS: Record<number, Array<{ x: number; y: number }>> = {
+  1: [{ x: 50, y: 82 }],
+  2: [
+    { x: 50, y: 82 },
+    { x: 50, y: 14 },
+  ],
+  3: [
+    { x: 50, y: 82 },
+    { x: 22, y: 20 },
+    { x: 78, y: 20 },
+  ],
+  4: [
+    { x: 50, y: 84 },
+    { x: 14, y: 48 },
+    { x: 50, y: 12 },
+    { x: 86, y: 48 },
+  ],
+  5: [
+    { x: 50, y: 84 },
+    { x: 14, y: 58 },
+    { x: 25, y: 14 },
+    { x: 75, y: 14 },
+    { x: 86, y: 58 },
+  ],
+  6: [
+    { x: 50, y: 85 },
+    { x: 13, y: 62 },
+    { x: 16, y: 22 },
+    { x: 50, y: 10 },
+    { x: 84, y: 22 },
+    { x: 87, y: 62 },
+  ],
+  7: [
+    { x: 50, y: 86 },
+    { x: 13, y: 66 },
+    { x: 14, y: 28 },
+    { x: 35, y: 10 },
+    { x: 65, y: 10 },
+    { x: 86, y: 28 },
+    { x: 87, y: 66 },
+  ],
+  8: [
+    { x: 50, y: 86 },
+    { x: 13, y: 68 },
+    { x: 12, y: 36 },
+    { x: 26, y: 12 },
+    { x: 50, y: 9 },
+    { x: 74, y: 12 },
+    { x: 88, y: 36 },
+    { x: 87, y: 68 },
+  ],
+  9: [
+    { x: 50, y: 86 },
+    { x: 13, y: 70 },
+    { x: 11, y: 40 },
+    { x: 22, y: 14 },
+    { x: 40, y: 9 },
+    { x: 60, y: 9 },
+    { x: 78, y: 14 },
+    { x: 89, y: 40 },
+    { x: 87, y: 70 },
+  ],
+};
+
+function cardInList(card: Card, list?: Card[]): boolean {
+  if (!list) return false;
+  return list.some((c) => c.rank === card.rank && c.suit === card.suit);
+}
+
+interface RoomPageProps {
+  room: RoomStateView;
+  actionPending: boolean;
+  toastMessage: string | null;
+  onStartGame: () => void;
+  onNextHand: () => void;
+  onAction: (action: PlayerActionType, amount?: number) => void;
+  onSit: () => void;
+  onStand: () => void;
+  onRebuy: (targetPlayerId: string, amount: number) => void;
+  onEndGame: () => void;
+  onResetGame: () => void;
+  onShowCards: () => void;
+  onLeaveRoom: () => void;
+}
+
+export function RoomPage({
+  room,
+  actionPending,
+  toastMessage,
+  onStartGame,
+  onNextHand,
+  onAction,
+  onSit,
+  onStand,
+  onRebuy,
+  onEndGame,
+  onResetGame,
+  onShowCards,
+  onLeaveRoom,
+}: RoomPageProps) {
+  const [shareOpen, setShareOpen] = useState(false);
+  const [hostModalOpen, setHostModalOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [muted, setMuted] = useState(() => soundEngine.isMuted());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const prevHandRef = useRef(room.handNumber);
+  const prevBoardLenRef = useRef(room.communityCards.length);
+  const prevTurnRef = useRef(room.turnPlayerId);
+  const prevPhaseRef = useRef(room.phase);
+
+  // Tick timer every 300ms when countdowns are active
+  useEffect(() => {
+    if (!room.turnDeadline && !room.autoNextHandAt) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 300);
+    return () => window.clearInterval(id);
+  }, [room.turnDeadline, room.autoNextHandAt]);
+
+  // Subtle sound effects on key transitions
+  useEffect(() => {
+    if (
+      room.handNumber > prevHandRef.current ||
+      room.communityCards.length > prevBoardLenRef.current
+    ) {
+      soundEngine.playDeal();
+    }
+    if (room.turnPlayerId === room.selfId && prevTurnRef.current !== room.selfId) {
+      soundEngine.playTurn();
+    }
+    if (room.phase === 'hand_result' && prevPhaseRef.current !== 'hand_result') {
+      soundEngine.playWin();
+    }
+    prevHandRef.current = room.handNumber;
+    prevBoardLenRef.current = room.communityCards.length;
+    prevTurnRef.current = room.turnPlayerId;
+    prevPhaseRef.current = room.phase;
+  }, [room.handNumber, room.communityCards.length, room.turnPlayerId, room.selfId, room.phase]);
+
+  const selfPlayer = useMemo(
+    () => room.players.find((p) => p.id === room.selfId) ?? null,
+    [room.players, room.selfId]
+  );
+
+  const seatedPlayers = useMemo(
+    () =>
+      room.players
+        .filter((p) => p.seatIndex !== null)
+        .sort((a, b) => a.seatIndex! - b.seatIndex!),
+    [room.players]
+  );
+
+  const spectators = useMemo(
+    () => room.players.filter((p) => p.seatIndex === null),
+    [room.players]
+  );
+
+  const bustedCount = useMemo(
+    () => room.players.filter((p) => p.status === 'busted').length,
+    [room.players]
+  );
+
+  const selfIsSeated = selfPlayer !== null && selfPlayer.seatIndex !== null;
+
+  // Order opponents clockwise starting after self
+  const tablePositionedPlayers = useMemo(() => {
+    if (selfIsSeated && selfPlayer) {
+      const selfIdx = seatedPlayers.findIndex((p) => p.id === selfPlayer.id);
+      const clockwiseOthers: PlayerView[] = [];
+      for (let offset = 1; offset < seatedPlayers.length; offset++) {
+        clockwiseOthers.push(seatedPlayers[(selfIdx + offset) % seatedPlayers.length]);
+      }
+      const coords = OPPONENT_LAYOUTS[clockwiseOthers.length] ?? [];
+      return clockwiseOthers.map((player, idx) => ({
+        player,
+        pos: coords[idx] ?? { x: 50, y: 12 },
+      }));
+    }
+
+    const coords = SPECTATOR_FULL_LAYOUTS[seatedPlayers.length] ?? [];
+    return seatedPlayers.map((player, idx) => ({
+      player,
+      pos: coords[idx] ?? { x: 50, y: 12 },
+    }));
+  }, [selfIsSeated, selfPlayer, seatedPlayers]);
+
+  const winningBestFive = useMemo(() => {
+    if (!room.lastHandResult) return undefined;
+    const allCards: Card[] = [];
+    for (const p of room.lastHandResult.payouts) {
+      if (p.bestFive) allCards.push(...p.bestFive);
+    }
+    return allCards.length > 0 ? allCards : undefined;
+  }, [room.lastHandResult]);
+
+  const turnCountdownSec = room.turnDeadline
+    ? Math.max(0, Math.ceil((room.turnDeadline - nowMs) / 1000))
+    : null;
+
+  const autoNextSec = room.autoNextHandAt
+    ? Math.max(0, Math.ceil((room.autoNextHandAt - nowMs) / 1000))
+    : null;
+
+  const turnPlayer = room.players.find((p) => p.id === room.turnPlayerId);
+  const canStartGame = room.phase === 'lobby' && seatedPlayers.length >= 2;
+  const hasFreeSeat = seatedPlayers.length < room.config.maxPlayers;
+
+  const handleActionWithSound = (action: PlayerActionType, amount?: number) => {
+    if (action === 'fold') soundEngine.playFold();
+    else if (action === 'check') soundEngine.playCheck();
+    else soundEngine.playChip();
+    onAction(action, amount);
+  };
+
+  const compactSeats = tablePositionedPlayers.length >= 5;
+
+  return (
+    <div className="h-dvh w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#E7F5EE] via-[#EEF8F3] to-[#DFEFE7]">
+      {/* Top Bar */}
+      <header className="shrink-0 px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2 z-20">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (room.phase === 'playing') {
+                if (!window.confirm('牌局进行中，确定先返回首页吗？（稍后可通过同一链接自动重连）')) {
+                  return;
+                }
+              }
+              onLeaveRoom();
+            }}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
+            title="返回首页"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h1 className="truncate text-sm sm:text-base font-black text-slate-800">
+                {room.config.roomName}
+              </h1>
+              <span className="shrink-0 rounded-lg bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-emerald-800">
+                #{room.roomCode}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold text-slate-500">
+              <span>
+                {room.handNumber > 0
+                  ? `第 ${room.handNumber}${room.config.totalHands ? ` / ${room.config.totalHands}` : ''} 手`
+                  : `等待开局 (${seatedPlayers.length}/${room.config.maxPlayers}人)`}
+              </span>
+              <span className="text-emerald-700">
+                盲注 {room.currentSmallBlind}/{room.currentBigBlind}
+              </span>
+              {room.handsUntilBlindUp !== null && room.nextSmallBlind && room.nextBigBlind && (
+                <span className="hidden sm:inline rounded-full bg-amber-100 px-2 py-0.2 text-[10px] text-amber-800">
+                  {room.handsUntilBlindUp === 1
+                    ? `下一手升至 ${room.nextSmallBlind}/${room.nextBigBlind}`
+                    : `${room.handsUntilBlindUp}手后升至 ${room.nextSmallBlind}/${room.nextBigBlind}`}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Utility Buttons */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            className="flex items-center gap-1 rounded-2xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-600 active:scale-95 transition"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">邀请好友</span>
+          </button>
+
+          {selfPlayer?.isHost && (
+            <button
+              type="button"
+              onClick={() => setHostModalOpen(true)}
+              className="relative flex items-center gap-1 rounded-2xl bg-amber-400 px-3 py-2 text-xs font-black text-amber-950 shadow-sm hover:bg-amber-500 active:scale-95 transition"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">房主管理</span>
+              {room.config.allowHostRebuy && bustedCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white shadow">
+                  {bustedCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLogOpen(true)}
+            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
+            title="牌局记录"
+          >
+            <ScrollText className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMuted(soundEngine.toggleMute())}
+            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
+            title={muted ? '开启音效' : '静音'}
+          >
+            {muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-emerald-600" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Escalating Blind Hint Pill */}
+      {room.handsUntilBlindUp !== null && room.nextSmallBlind && room.nextBigBlind && (
+        <div className="sm:hidden shrink-0 px-3 pb-1 flex justify-center">
+          <span className="rounded-full bg-amber-100/90 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+            升盲模式 ·{' '}
+            {room.handsUntilBlindUp === 1
+              ? `下一手升至 ${room.nextSmallBlind}/${room.nextBigBlind}`
+              : `${room.handsUntilBlindUp} 手后升至 ${room.nextSmallBlind}/${room.nextBigBlind}`}
+          </span>
+        </div>
+      )}
+
+      {/* Toast Message */}
+      {toastMessage && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 rounded-full bg-slate-800/90 px-4 py-2 text-xs font-bold text-white shadow-lg animate-card-pop">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Main Felt Arena */}
+      <main className="relative flex-1 min-h-0 flex items-center justify-center px-3 py-2 sm:px-8 sm:py-4">
+        <div className="relative w-full max-w-4xl h-full max-h-[560px] flex items-center justify-center">
+          {/* Table Wooden/Cream Rim + Emerald Felt */}
+          <div className="table-rim relative w-[92%] sm:w-[86%] h-[78%] sm:h-[82%] rounded-[120px] sm:rounded-[180px] p-2.5 sm:p-4">
+            <div className="felt-surface relative w-full h-full rounded-[110px] sm:rounded-[166px] flex flex-col items-center justify-center px-4">
+              {/* Subtle inner felt rail line */}
+              <div className="pointer-events-none absolute inset-3 sm:inset-4 rounded-[96px] sm:rounded-[150px] border border-white/15" />
+
+              {/* Center Area: Lobby OR Live Board & Pots */}
+              {room.phase === 'lobby' ? (
+                <div className="relative z-10 text-center max-w-xs sm:max-w-sm">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-emerald-50 backdrop-blur-xs mb-2">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    初始本金 {room.config.initialChips} · 盲注 {room.config.smallBlind}/
+                    {room.config.bigBlind}
+                  </div>
+                  <h2 className="text-lg sm:text-2xl font-black text-white drop-shadow-xs">
+                    {seatedPlayers.length < 2
+                      ? '等待好友入桌（2人起开局）'
+                      : `已有 ${seatedPlayers.length} 位好友就绪！`}
+                  </h2>
+                  <p className="mt-1 text-xs text-emerald-100/90">
+                    {room.config.totalHands ? `共 ${room.config.totalHands} 轮` : '不限轮数'} ·{' '}
+                    {room.config.blindMode === 'escalating'
+                      ? `每 ${room.config.blindIntervalHands} 轮翻倍升盲`
+                      : '全程固定盲注'}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    {selfPlayer?.isHost ? (
+                      <button
+                        type="button"
+                        disabled={!canStartGame || actionPending}
+                        onClick={onStartGame}
+                        className="rounded-2xl bg-amber-400 border-b-4 border-amber-600 px-6 py-2.5 text-sm sm:text-base font-black text-amber-950 shadow-lg active:border-b-0 active:translate-y-0.5 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        {canStartGame ? '开始发牌' : '至少需 2 人入座'}
+                      </button>
+                    ) : (
+                      <div className="rounded-2xl bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-xs">
+                        等待房主点击开始发牌…
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setShareOpen(true)}
+                      className="rounded-2xl bg-white/95 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-emerald-800 shadow hover:bg-white transition flex items-center gap-1"
+                    >
+                      <Share2 className="w-4 h-4" />
+                      分享链接
+                    </button>
+                  </div>
+                </div>
+              ) : room.phase === 'paused_for_rebuy' ? (
+                <div className="relative z-10 rounded-3xl bg-white/95 p-4 sm:p-5 text-center shadow-xl max-w-xs sm:max-w-sm border border-amber-200 animate-card-pop">
+                  <div className="text-base font-black text-slate-800 mb-1">
+                    场上仅剩 1 名有筹码玩家
+                  </div>
+                  <p className="text-xs text-slate-500 mb-3">
+                    {selfPlayer?.isHost
+                      ? '你可以给破产好友补码后继续下一手，或直接结束并查看总战绩。'
+                      : '等待房主决定是否给破产玩家补码继续或结束结算…'}
+                  </p>
+                  {selfPlayer?.isHost && (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setHostModalOpen(true)}
+                        className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-amber-950 shadow-xs"
+                      >
+                        给好友补码
+                      </button>
+                      {seatedPlayers.filter((p) => p.chips > 0).length >= 2 && (
+                        <button
+                          type="button"
+                          onClick={onNextHand}
+                          className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-black text-white shadow-xs"
+                        >
+                          继续下一手
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onEndGame}
+                        className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-extrabold text-rose-600"
+                      >
+                        结束并结算
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="relative z-10 flex flex-col items-center">
+                  {/* Pot Pills */}
+                  <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/65 px-3.5 py-1 text-xs sm:text-sm font-black text-amber-300 shadow backdrop-blur-xs border border-white/10">
+                      <Coins className="w-3.5 h-3.5 text-amber-400" />
+                      <span>总底池 {room.potTotal.toLocaleString()}</span>
+                    </div>
+                    {room.pots.length > 1 &&
+                      room.pots.map((pot, idx) => (
+                        <span
+                          key={idx}
+                          className="rounded-full bg-black/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-100"
+                        >
+                          {idx === 0 ? '主池' : `边池${idx}`} {pot.amount}
+                        </span>
+                      ))}
+                  </div>
+
+                  {/* 5 Community Cards */}
+                  <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                    {[0, 1, 2, 3, 4].map((slot) => {
+                      const c = room.communityCards[slot];
+                      if (!c) {
+                        return (
+                          <div
+                            key={slot}
+                            className="w-12 h-[68px] sm:w-14 sm:h-20 rounded-xl border-2 border-dashed border-white/20 bg-emerald-900/20"
+                          />
+                        );
+                      }
+                      return (
+                        <PlayingCard
+                          key={`${c.rank}-${c.suit}`}
+                          card={c}
+                          size="md"
+                          highlighted={
+                            room.phase === 'hand_result' && cardInList(c, winningBestFive)
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {/* Hand Result Banner */}
+                  {room.phase === 'hand_result' && room.lastHandResult && (
+                    <div className="mt-3 flex flex-col items-center gap-1.5 animate-card-pop">
+                      <div className="rounded-2xl bg-white/95 px-4 py-1.5 text-center shadow-lg border border-amber-300">
+                        <div className="text-xs sm:text-sm font-black text-slate-800">
+                          {room.lastHandResult.payouts.map((p, idx) => (
+                            <span key={idx} className={idx > 0 ? 'ml-2' : ''}>
+                              🏆 {p.winnerNames.join('、')} 赢 {p.amount}
+                              {p.handLabelZh ? `（${p.handLabelZh}）` : ''}
+                            </span>
+                          ))}
+                        </div>
+                        {room.lastHandResult.bustedPlayerNames.length > 0 && (
+                          <div className="text-[11px] font-bold text-rose-500 mt-0.5">
+                            {room.lastHandResult.bustedPlayerNames.join('、')} 筹码归零，转入观战席
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {autoNextSec !== null && (
+                          <span className="rounded-full bg-emerald-950/60 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100">
+                            {autoNextSec}s 后自动下一手
+                          </span>
+                        )}
+                        {selfPlayer?.isHost && (
+                          <button
+                            type="button"
+                            onClick={onNextHand}
+                            className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black text-amber-950 shadow hover:bg-amber-300 transition flex items-center gap-1"
+                          >
+                            <SkipForward className="w-3 h-3" />
+                            立刻下一手
+                          </button>
+                        )}
+                        {room.canShowCards && (
+                          <button
+                            type="button"
+                            onClick={onShowCards}
+                            className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-extrabold text-emerald-800 shadow hover:bg-white transition"
+                          >
+                            亮出底牌
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Positioned Seats Overlay */}
+          {tablePositionedPlayers.map(({ player, pos }) => (
+            <div
+              key={player.id}
+              style={{
+                left: `${pos.x}%`,
+                top: `${pos.y}%`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-20"
+            >
+              <SeatNode
+                player={player}
+                isSelf={player.id === room.selfId}
+                isWinner={room.lastHandResult?.winnerIds.includes(player.id) ?? false}
+                winningBestFive={winningBestFive}
+                turnCountdownSec={player.isTurn ? turnCountdownSec : null}
+                compact={compactSeats}
+              />
+            </div>
+          ))}
+        </div>
+      </main>
+
+      {/* Spectator Strip (if any spectators/busted players exist) */}
+      {spectators.length > 0 && (
+        <div className="shrink-0 px-3 pb-1 flex items-center justify-center gap-1.5 flex-wrap">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
+            <Eye className="w-3.5 h-3.5" />
+            观战：
+          </span>
+          {spectators.map((s) => (
+            <span
+              key={s.id}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                s.status === 'busted'
+                  ? 'bg-rose-50 text-rose-600 border-rose-200'
+                  : 'bg-white/80 text-slate-600 border-slate-200'
+              }`}
+            >
+              <span>{s.avatar}</span>
+              <span>{s.nickname}</span>
+              {s.status === 'busted' && <span className="text-[10px]">(已破产)</span>}
+              {s.pendingRebuyAmount > 0 && (
+                <span className="text-[10px] text-amber-600">下局补码+{s.pendingRebuyAmount}</span>
+              )}
+              {selfPlayer?.isHost && room.config.allowHostRebuy && s.status === 'busted' && (
+                <button
+                  type="button"
+                  onClick={() => setHostModalOpen(true)}
+                  className="ml-0.5 rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-black text-amber-950"
+                >
+                  补码
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Bottom Self HUD & Action Area */}
+      <footer className="shrink-0 bg-white/90 backdrop-blur-md border-t border-emerald-100/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] z-30">
+        {selfIsSeated && selfPlayer ? (
+          <div className="max-w-3xl mx-auto">
+            {/* Self Row: Hole Cards + Self Info Pill */}
+            <div className="flex items-center justify-between gap-3 mb-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {/* Large Self Hole Cards */}
+                <div className="flex -space-x-2 shrink-0">
+                  {selfPlayer.holeCards && selfPlayer.holeCards.length > 0 ? (
+                    selfPlayer.holeCards.map((c, idx) => (
+                      <PlayingCard
+                        key={idx}
+                        card={c}
+                        size="lg"
+                        highlighted={
+                          room.phase === 'hand_result' &&
+                          (room.lastHandResult?.winnerIds.includes(selfPlayer.id) ?? false) &&
+                          cardInList(c, winningBestFive)
+                        }
+                        dimmed={selfPlayer.status === 'folded'}
+                      />
+                    ))
+                  ) : (
+                    <div className="flex items-center gap-1.5 rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 border border-emerald-100">
+                      <span className="text-xl">{selfPlayer.avatar}</span>
+                      <span>等待发牌</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Self Chips & Badges */}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="truncate text-sm font-black text-slate-800">
+                      {selfPlayer.nickname}
+                    </span>
+                    {selfPlayer.isDealer && (
+                      <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-amber-950">
+                        庄家 D
+                      </span>
+                    )}
+                    {selfPlayer.isSmallBlind && (
+                      <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        小盲
+                      </span>
+                    )}
+                    {selfPlayer.isBigBlind && (
+                      <span className="rounded-full bg-violet-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        大盲
+                      </span>
+                    )}
+                    {selfPlayer.status === 'all_in' && (
+                      <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        ALL-IN
+                      </span>
+                    )}
+                    {selfPlayer.status === 'folded' && (
+                      <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                        已弃牌
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-2 text-xs font-black text-emerald-700">
+                    <span>筹码 {selfPlayer.chips.toLocaleString()}</span>
+                    {selfPlayer.currentBet > 0 && (
+                      <span className="text-amber-600">本轮已下 {selfPlayer.currentBet}</span>
+                    )}
+                    {selfPlayer.evaluatedHand && (
+                      <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">
+                        {selfPlayer.evaluatedHand.labelZh}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right status indicator when not your turn */}
+              <div className="shrink-0 text-right">
+                {room.phase === 'lobby' && (
+                  <button
+                    type="button"
+                    onClick={onStand}
+                    className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200 transition"
+                  >
+                    切换观战
+                  </button>
+                )}
+                {room.phase === 'playing' && room.turnPlayerId === room.selfId && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-amber-950 animate-pulse">
+                    轮到你行动
+                    {turnCountdownSec !== null ? ` · ${turnCountdownSec}s` : ''}
+                  </span>
+                )}
+                {room.phase === 'playing' && room.turnPlayerId !== room.selfId && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
+                    {turnPlayer ? `等待 ${turnPlayer.nickname}…` : '自动发牌中…'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Action Buttons when it's your turn */}
+            {room.myActions && (
+              <ActionBar
+                options={room.myActions}
+                potTotal={room.potTotal}
+                currentBetToMatch={room.currentBetToMatch}
+                myCurrentBet={selfPlayer.currentBet}
+                bigBlind={room.currentBigBlind}
+                disabled={actionPending}
+                onAction={handleActionWithSound}
+              />
+            )}
+          </div>
+        ) : (
+          /* Spectator / Busted Footer */
+          <div className="max-w-xl mx-auto flex items-center justify-between gap-3 py-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                <Eye className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-black text-slate-700">
+                  {selfPlayer?.status === 'busted'
+                    ? '筹码已输光 · 自动观战中'
+                    : '观战模式'}
+                </div>
+                <div className="text-xs text-slate-500 truncate">
+                  {selfPlayer?.status === 'busted'
+                    ? selfPlayer.pendingRebuyAmount > 0
+                      ? `房主已为你补码 ${selfPlayer.pendingRebuyAmount}，将在下一手自动回归！`
+                      : room.config.allowHostRebuy
+                        ? '本房间支持补码，可请房主在「房主管理」中为你补码回归'
+                        : '可继续观看好友精彩对局直至结算'
+                    : selfPlayer?.pendingJoinSeat !== null
+                      ? '已预约空位，将在下一手自动带入筹码上桌！'
+                      : '当前正在观战，有空位时可随时申请入座'}
+                </div>
+              </div>
+            </div>
+
+            {selfPlayer &&
+              selfPlayer.status !== 'busted' &&
+              selfPlayer.pendingJoinSeat === null &&
+              hasFreeSeat &&
+              room.phase !== 'finished' && (
+                <button
+                  type="button"
+                  onClick={onSit}
+                  className="shrink-0 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-4 py-2 text-xs sm:text-sm font-black text-white shadow active:border-b-0 active:translate-y-0.5 transition flex items-center gap-1"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  {room.phase === 'lobby' ? '入座牌桌' : '下一手入座'}
+                </button>
+              )}
+          </div>
+        )}
+      </footer>
+
+      {/* Modals & Drawers */}
+      {shareOpen && (
+        <ShareModal
+          roomCode={room.roomCode}
+          roomName={room.config.roomName}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {hostModalOpen && selfPlayer?.isHost && (
+        <HostControlModal
+          room={room}
+          onRebuy={onRebuy}
+          onEndGame={onEndGame}
+          onResetGame={onResetGame}
+          onClose={() => setHostModalOpen(false)}
+        />
+      )}
+
+      {logOpen && <TableLogDrawer room={room} onClose={() => setLogOpen(false)} />}
+
+      {room.phase === 'finished' && room.settlement && (
+        <SettlementModal
+          roomName={room.config.roomName}
+          handsPlayed={room.handNumber}
+          entries={room.settlement}
+          isHost={selfPlayer?.isHost ?? false}
+          onPlayAgain={onResetGame}
+          onBackHome={onLeaveRoom}
+        />
+      )}
+    </div>
+  );
+}
