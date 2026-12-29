@@ -523,6 +523,29 @@ export function RoomPage({
                 </div>
               ) : (
                 <div className="relative z-10 flex flex-col items-center">
+                  {/* Live Active Turn Spotlight Pill on Table */}
+                  {room.phase === 'playing' && turnPlayer && (
+                    <div
+                      className={`mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] sm:text-xs font-black shadow-md border ${
+                        turnPlayer.id === room.selfId
+                          ? 'bg-amber-400 text-amber-950 border-white animate-gentle-bob'
+                          : 'bg-white/95 text-slate-800 border-amber-300'
+                      }`}
+                    >
+                      <span className="text-sm">{turnPlayer.avatar}</span>
+                      <span>
+                        {turnPlayer.id === room.selfId
+                          ? '轮到你做决定！'
+                          : `轮到 ${turnPlayer.nickname} 思考中…`}
+                      </span>
+                      {turnCountdownSec !== null && (
+                        <span className="rounded-full bg-amber-950/15 px-1.5 py-0.2 text-[10px]">
+                          {turnCountdownSec}s
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   {/* Pot Pills */}
                   <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5">
                     <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-950/65 px-3.5 py-1 text-xs sm:text-sm font-black text-amber-300 shadow backdrop-blur-xs border border-white/10">
@@ -705,6 +728,27 @@ export function RoomPage({
                       <span>等待发牌</span>
                     </div>
                   )}
+                </div>
+
+                {/* Self Avatar with Turn Spotlight + Chips & Badges */}
+                <div className="relative shrink-0">
+                  {selfPlayer.isTurn && (
+                    <span className="pointer-events-none absolute -inset-1 rounded-full bg-amber-400/55 animate-ping" />
+                  )}
+                  <div
+                    className={`relative flex h-10 w-10 items-center justify-center rounded-full text-xl transition-transform ${
+                      selfPlayer.isTurn
+                        ? 'bg-gradient-to-br from-amber-200 to-orange-200 ring-2 ring-amber-500 scale-105 shadow-md'
+                        : 'bg-emerald-50 border border-emerald-200'
+                    }`}
+                  >
+                    <span>{selfPlayer.avatar}</span>
+                    {selfPlayer.isTurn && (
+                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[9px] text-white shadow ring-2 ring-white">
+                        ⚡
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Self Chips & Badges */}

@@ -54,8 +54,16 @@ export function SeatNode({
     <div
       className={`relative flex flex-col items-center select-none transition-all duration-200 ${
         isFolded ? 'opacity-60' : ''
-      }`}
+      } ${player.isTurn ? 'z-30 scale-[1.06]' : ''}`}
     >
+      {/* Prominent Active Turn Floating Badge */}
+      {player.isTurn && (
+        <div className="animate-gentle-bob mb-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-black text-amber-950 shadow-md border border-white whitespace-nowrap">
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+          <span>{turnCountdownSec !== null ? `行动中 ${turnCountdownSec}s` : '行动中…'}</span>
+        </div>
+      )}
+
       {/* Opponent Hole Cards (Self cards are shown larger in bottom HUD) */}
       {!isSelf && (player.holeCards || player.hasCards) && (
         <div className="mb-1 flex -space-x-2">
@@ -80,35 +88,54 @@ export function SeatNode({
 
       {/* Main Seat Card */}
       <div
-        className={`relative flex items-center gap-1.5 sm:gap-2 rounded-2xl px-2 py-1.5 sm:px-2.5 sm:py-2 bg-white/95 backdrop-blur-sm border-2 shadow-[0_6px_16px_rgba(15,23,42,0.14)] transition-all ${
-          compact ? 'min-w-[92px] max-w-[116px]' : 'min-w-[108px] max-w-[144px]'
+        className={`relative flex items-center gap-1.5 sm:gap-2 rounded-2xl px-2 py-1.5 sm:px-2.5 sm:py-2 backdrop-blur-sm border-2 transition-all ${
+          compact ? 'min-w-[92px] max-w-[118px]' : 'min-w-[108px] max-w-[146px]'
         } ${
           isWinner
-            ? 'border-amber-400 ring-2 ring-amber-300/80 bg-amber-50/95'
+            ? 'bg-amber-50/95 border-amber-400 ring-2 ring-amber-300/80 shadow-[0_6px_16px_rgba(15,23,42,0.14)]'
             : player.isTurn
-              ? 'border-amber-400 animate-turn-pulse'
+              ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300 animate-turn-pulse'
               : isSelf
-                ? 'border-emerald-400'
-                : 'border-white/90'
+                ? 'bg-white/95 border-emerald-400 shadow-[0_6px_16px_rgba(15,23,42,0.14)]'
+                : 'bg-white/95 border-white/90 shadow-[0_6px_16px_rgba(15,23,42,0.14)]'
         }`}
       >
-        {/* Avatar */}
-        <div className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-lg sm:text-xl border border-emerald-100">
-          <span>{player.avatar}</span>
-          {!player.connected && (
-            <span
-              title="暂时离线"
-              className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-slate-400 ring-2 ring-white"
-            />
+        {/* Avatar with Turn Spotlight Halo */}
+        <div className="relative shrink-0">
+          {player.isTurn && (
+            <span className="pointer-events-none absolute -inset-1 rounded-full bg-amber-400/50 animate-ping" />
           )}
-          {player.isHost && (
-            <span
-              title="房主"
-              className="absolute -top-1.5 -left-1 rounded-full bg-amber-400 px-1 text-[8px] font-extrabold text-amber-950 shadow-sm"
-            >
-              房
-            </span>
-          )}
+          <div
+            className={`relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-lg sm:text-xl transition-transform ${
+              player.isTurn
+                ? 'bg-gradient-to-br from-amber-200 to-orange-200 ring-2 ring-amber-500 scale-105 shadow-sm'
+                : 'bg-emerald-50 border border-emerald-100'
+            }`}
+          >
+            <span>{player.avatar}</span>
+            {player.isTurn && (
+              <span
+                title="正在做决定"
+                className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[9px] text-white shadow ring-2 ring-white"
+              >
+                ⚡
+              </span>
+            )}
+            {!player.connected && !player.isTurn && (
+              <span
+                title="暂时离线"
+                className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-slate-400 ring-2 ring-white"
+              />
+            )}
+            {player.isHost && (
+              <span
+                title="房主"
+                className="absolute -top-1.5 -left-1 rounded-full bg-amber-400 px-1 text-[8px] font-extrabold text-amber-950 shadow-sm"
+              >
+                房
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Name & Chips */}
@@ -142,13 +169,6 @@ export function SeatNode({
             </span>
           )}
         </div>
-
-        {/* Turn Countdown Badge */}
-        {player.isTurn && turnCountdownSec !== null && (
-          <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-black text-white shadow">
-            {turnCountdownSec}s
-          </div>
-        )}
       </div>
 
       {/* Showdown hand label or Win amount or Current street bet */}
