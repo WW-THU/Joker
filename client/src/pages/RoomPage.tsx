@@ -31,55 +31,55 @@ import { soundEngine } from '../utils/sound';
 
 // Clockwise visual coordinates (%) for opponent seats around the oval felt
 const OPPONENT_LAYOUTS: Record<number, Array<{ x: number; y: number }>> = {
-  1: [{ x: 50, y: 12 }],
+  1: [{ x: 50, y: 11 }],
   2: [
-    { x: 24, y: 16 },
-    { x: 76, y: 16 },
+    { x: 24, y: 13 },
+    { x: 76, y: 13 },
   ],
   3: [
-    { x: 14, y: 46 },
-    { x: 50, y: 10 },
-    { x: 86, y: 46 },
+    { x: 11, y: 46 },
+    { x: 50, y: 9 },
+    { x: 89, y: 46 },
   ],
   4: [
-    { x: 14, y: 54 },
-    { x: 25, y: 13 },
-    { x: 75, y: 13 },
-    { x: 86, y: 54 },
+    { x: 11, y: 58 },
+    { x: 24, y: 11 },
+    { x: 76, y: 11 },
+    { x: 89, y: 58 },
   ],
   5: [
-    { x: 13, y: 60 },
-    { x: 16, y: 20 },
-    { x: 50, y: 9 },
-    { x: 84, y: 20 },
-    { x: 87, y: 60 },
+    { x: 11, y: 66 },
+    { x: 14, y: 21 },
+    { x: 50, y: 8 },
+    { x: 86, y: 21 },
+    { x: 89, y: 66 },
   ],
   6: [
-    { x: 13, y: 64 },
-    { x: 14, y: 26 },
-    { x: 35, y: 9 },
-    { x: 65, y: 9 },
-    { x: 86, y: 26 },
-    { x: 87, y: 64 },
+    { x: 11, y: 70 },
+    { x: 12, y: 28 },
+    { x: 34, y: 8 },
+    { x: 66, y: 8 },
+    { x: 88, y: 28 },
+    { x: 89, y: 70 },
   ],
   7: [
-    { x: 13, y: 68 },
-    { x: 12, y: 36 },
-    { x: 26, y: 11 },
-    { x: 50, y: 8 },
-    { x: 74, y: 11 },
-    { x: 88, y: 36 },
-    { x: 87, y: 68 },
+    { x: 11, y: 74 },
+    { x: 10, y: 39 },
+    { x: 22, y: 12 },
+    { x: 50, y: 7 },
+    { x: 78, y: 12 },
+    { x: 90, y: 39 },
+    { x: 89, y: 74 },
   ],
   8: [
-    { x: 13, y: 70 },
-    { x: 11, y: 40 },
-    { x: 22, y: 14 },
-    { x: 40, y: 8 },
-    { x: 60, y: 8 },
-    { x: 78, y: 14 },
-    { x: 89, y: 40 },
-    { x: 87, y: 70 },
+    { x: 11, y: 76 },
+    { x: 10, y: 44 },
+    { x: 16, y: 17 },
+    { x: 37, y: 7 },
+    { x: 63, y: 7 },
+    { x: 84, y: 17 },
+    { x: 90, y: 44 },
+    { x: 89, y: 76 },
   ],
 };
 
@@ -372,8 +372,8 @@ export function RoomPage({
   return (
     <div className="h-dvh w-full overflow-hidden flex flex-col bg-gradient-to-b from-[#E7F5EE] via-[#EEF8F3] to-[#DFEFE7]">
       {/* Top Bar */}
-      <header className="shrink-0 px-3 sm:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2 z-20">
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="shrink-0 px-2 sm:px-5 pt-2 pb-1.5 sm:pt-2.5 sm:pb-2 flex items-center justify-between gap-1.5 sm:gap-2 z-20">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -388,29 +388,29 @@ export function RoomPage({
               }
               onLeaveRoom();
             }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
             title="返回首页"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="truncate text-sm sm:text-base font-black text-slate-800">
+            <div className="flex items-center gap-1">
+              <h1 className="truncate text-xs sm:text-base font-black text-slate-800">
                 {room.config.roomName}
               </h1>
-              <span className="shrink-0 rounded-lg bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black tracking-wider text-emerald-800">
+              <span className="shrink-0 rounded-md sm:rounded-lg bg-emerald-100 px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black tracking-wider text-emerald-800">
                 #{room.roomCode}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold text-slate-500">
+            <div className="flex items-center gap-x-1.5 sm:gap-x-2 text-[10px] sm:text-[11px] font-bold text-slate-500 truncate">
               <span>
                 {room.handNumber > 0
-                  ? `第 ${room.handNumber}${room.config.totalHands ? ` / ${room.config.totalHands}` : ''} 手`
-                  : `等待开局 (${seatedPlayers.length}/${room.config.maxPlayers}人)`}
+                  ? `第 ${room.handNumber}${room.config.totalHands ? `/${room.config.totalHands}` : ''} 手`
+                  : `${seatedPlayers.length}/${room.config.maxPlayers}人`}
               </span>
               <span className="text-emerald-700">
-                盲注 {room.currentSmallBlind}/{room.currentBigBlind}
+                盲 {room.currentSmallBlind}/{room.currentBigBlind}
               </span>
               {room.handsUntilBlindUp !== null && room.nextSmallBlind && room.nextBigBlind && (
                 <span className="hidden sm:inline rounded-full bg-amber-100 px-2 py-0.2 text-[10px] text-amber-800">
@@ -424,11 +424,12 @@ export function RoomPage({
         </div>
 
         {/* Right Utility Buttons */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            className="flex items-center gap-1 rounded-2xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-600 active:scale-95 transition"
+            className="flex h-8 w-8 sm:h-9 sm:w-auto sm:px-3 items-center justify-center gap-1 rounded-xl sm:rounded-2xl bg-emerald-500 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-600 active:scale-95 transition"
+            title="邀请好友"
           >
             <Share2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">邀请好友</span>
@@ -438,12 +439,13 @@ export function RoomPage({
             <button
               type="button"
               onClick={() => setHostModalOpen(true)}
-              className="relative flex items-center gap-1 rounded-2xl bg-amber-400 px-3 py-2 text-xs font-black text-amber-950 shadow-sm hover:bg-amber-500 active:scale-95 transition"
+              className="relative flex h-8 w-8 sm:h-9 sm:w-auto sm:px-3 items-center justify-center gap-1 rounded-xl sm:rounded-2xl bg-amber-400 text-xs font-black text-amber-950 shadow-sm hover:bg-amber-500 active:scale-95 transition"
+              title="房主管理"
             >
               <Crown className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">房主管理</span>
               {room.config.allowHostRebuy && bustedCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white shadow">
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white shadow">
                   {bustedCount}
                 </span>
               )}
@@ -453,17 +455,17 @@ export function RoomPage({
           <button
             type="button"
             onClick={() => setRulesOpen(true)}
-            className="flex items-center gap-1 h-9 px-2.5 sm:px-3 rounded-2xl bg-white/90 text-emerald-700 text-xs font-extrabold shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
+            className="flex items-center justify-center gap-1 h-8 px-2 sm:h-9 sm:px-3 rounded-xl sm:rounded-2xl bg-white/90 text-emerald-700 text-[11px] sm:text-xs font-extrabold shadow-xs border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
             title="查看迈阿密扑克规则"
           >
-            <BookOpen className="w-4 h-4 shrink-0" />
-            <span>规则</span>
+            <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="hidden xs:inline sm:inline">规则</span>
           </button>
 
           <button
             type="button"
             onClick={() => setChatOpen(true)}
-            className="relative flex h-9 w-9 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
+            className="hidden sm:flex relative h-9 w-9 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
             title="房间聊天"
           >
             <MessageCircle className="w-4 h-4 text-emerald-600" />
@@ -477,19 +479,23 @@ export function RoomPage({
           <button
             type="button"
             onClick={() => setLogOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl sm:rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
             title="牌局记录"
           >
-            <ScrollText className="w-4 h-4" />
+            <ScrollText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
           <button
             type="button"
             onClick={() => setMuted(soundEngine.toggleMute())}
-            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl sm:rounded-2xl bg-white/90 text-slate-600 shadow-xs border border-emerald-100 hover:bg-emerald-50 transition"
             title={muted ? '开启音效' : '静音'}
           >
-            {muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-emerald-600" />}
+            {muted ? (
+              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600" />
+            )}
           </button>
         </div>
       </header>
@@ -514,13 +520,13 @@ export function RoomPage({
       )}
 
       {/* Main Felt Arena */}
-      <main className="relative flex-1 min-h-0 flex items-center justify-center px-3 py-2 sm:px-8 sm:py-4">
+      <main className="relative flex-1 min-h-0 flex items-center justify-center px-1.5 py-1 sm:px-8 sm:py-4">
         <div className="relative w-full max-w-4xl h-full max-h-[560px] flex items-center justify-center">
           {/* Table Wooden/Cream Rim + Emerald Felt */}
-          <div className="table-rim relative w-[92%] sm:w-[86%] h-[78%] sm:h-[82%] rounded-[120px] sm:rounded-[180px] p-2.5 sm:p-4">
-            <div className="felt-surface relative w-full h-full rounded-[110px] sm:rounded-[166px] flex flex-col items-center justify-center px-4">
+          <div className="table-rim relative w-[94%] sm:w-[86%] h-[82%] sm:h-[82%] rounded-[84px] sm:rounded-[180px] p-1.5 sm:p-4">
+            <div className="felt-surface relative w-full h-full rounded-[78px] sm:rounded-[166px] flex flex-col items-center justify-center px-2 sm:px-4">
               {/* Subtle inner felt rail line */}
-              <div className="pointer-events-none absolute inset-3 sm:inset-4 rounded-[96px] sm:rounded-[150px] border border-white/15" />
+              <div className="pointer-events-none absolute inset-2 sm:inset-4 rounded-[68px] sm:rounded-[150px] border border-white/15" />
 
               {/* Center Area: Lobby OR Live Board & Pots */}
               {room.phase === 'lobby' ? (
@@ -650,14 +656,14 @@ export function RoomPage({
                   </div>
 
                   {/* 5 Community Cards */}
-                  <div className="flex items-center justify-center gap-1.5 sm:gap-2">
+                  <div className="flex items-center justify-center gap-1 sm:gap-2">
                     {[0, 1, 2, 3, 4].map((slot) => {
                       const c = room.communityCards[slot];
                       if (!c) {
                         return (
                           <div
                             key={slot}
-                            className="w-12 h-[68px] sm:w-14 sm:h-20 rounded-xl border-2 border-dashed border-white/20 bg-emerald-900/20"
+                            className="w-10 h-[56px] sm:w-14 sm:h-20 rounded-lg sm:rounded-xl border-2 border-dashed border-white/20 bg-emerald-900/20"
                           />
                         );
                       }
@@ -846,14 +852,14 @@ export function RoomPage({
       )}
 
       {/* Bottom Self HUD & Action Area */}
-      <footer className="shrink-0 bg-white/90 backdrop-blur-md border-t border-emerald-100/90 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] z-30">
+      <footer className="shrink-0 bg-white/90 backdrop-blur-md border-t border-emerald-100/90 px-2.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-3 sm:pt-2.5 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] z-30">
         {selfIsSeated && selfPlayer ? (
           <div className="max-w-3xl mx-auto">
             {/* Self Row: Hole Cards + Self Info Pill */}
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 mb-1.5 sm:mb-2">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 {/* Large Self Hole Cards */}
-                <div className="flex -space-x-2 shrink-0">
+                <div className="flex -space-x-1.5 sm:-space-x-2 shrink-0">
                   {selfPlayer.holeCards && selfPlayer.holeCards.length > 0 ? (
                     selfPlayer.holeCards.map((c, idx) => (
                       <PlayingCard
@@ -882,7 +888,7 @@ export function RoomPage({
                     <span className="pointer-events-none absolute -inset-1 rounded-full bg-amber-400/55 animate-ping" />
                   )}
                   <div
-                    className={`relative flex h-10 w-10 items-center justify-center rounded-full text-xl transition-transform ${
+                    className={`relative flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full text-lg sm:text-xl transition-transform ${
                       selfPlayer.isTurn
                         ? 'bg-gradient-to-br from-amber-200 to-orange-200 ring-2 ring-amber-500 scale-105 shadow-md'
                         : 'bg-emerald-50 border border-emerald-200'
@@ -890,7 +896,7 @@ export function RoomPage({
                   >
                     <span>{selfPlayer.avatar}</span>
                     {selfPlayer.isTurn && (
-                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[9px] text-white shadow ring-2 ring-white">
+                      <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center rounded-full bg-orange-500 text-[8px] sm:text-[9px] text-white shadow ring-1 sm:ring-2 ring-white">
                         ⚡
                       </span>
                     )}
@@ -899,43 +905,43 @@ export function RoomPage({
 
                 {/* Self Chips & Badges */}
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="truncate text-sm font-black text-slate-800">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <span className="truncate text-xs sm:text-sm font-black text-slate-800 max-w-[90px] sm:max-w-none">
                       {selfPlayer.nickname}
                     </span>
                     {selfPlayer.isDealer && (
-                      <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-amber-950">
-                        庄家 D
+                      <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black text-amber-950">
+                        D
                       </span>
                     )}
                     {selfPlayer.isSmallBlind && (
-                      <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-white">
                         小盲
                       </span>
                     )}
                     {selfPlayer.isBigBlind && (
-                      <span className="rounded-full bg-violet-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full bg-violet-500 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-white">
                         大盲
                       </span>
                     )}
                     {selfPlayer.status === 'all_in' && (
-                      <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-white">
                         ALL-IN
                       </span>
                     )}
                     {selfPlayer.status === 'folded' && (
-                      <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                      <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold text-slate-600">
                         已弃牌
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs font-black text-emerald-700">
-                    <span>🍪 {selfPlayer.chips.toLocaleString()} 饼干</span>
+                  <div className="mt-0.5 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-black text-emerald-700 flex-wrap">
+                    <span>🍪 {selfPlayer.chips.toLocaleString()}</span>
                     {selfPlayer.currentBet > 0 && (
-                      <span className="text-amber-600">本轮已放 {selfPlayer.currentBet} 🍪</span>
+                      <span className="text-amber-600">已放 {selfPlayer.currentBet}</span>
                     )}
                     {selfPlayer.evaluatedHand && (
-                      <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">
+                      <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] sm:text-[11px] text-amber-900">
                         {selfPlayer.evaluatedHand.labelZh}
                       </span>
                     )}
@@ -943,25 +949,25 @@ export function RoomPage({
                 </div>
               </div>
 
-              {/* Right status indicator when not your turn */}
+              {/* Right status indicator (lobby stand button always visible; playing pills desktop-only since center felt shows turn on mobile) */}
               <div className="shrink-0 text-right">
                 {room.phase === 'lobby' && (
                   <button
                     type="button"
                     onClick={onStand}
-                    className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200 transition"
+                    className="rounded-xl bg-slate-100 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-slate-600 hover:bg-slate-200 transition"
                   >
                     切换观战
                   </button>
                 )}
                 {room.phase === 'playing' && room.turnPlayerId === room.selfId && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-amber-950 animate-pulse">
+                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-amber-950 animate-pulse">
                     轮到你行动
                     {turnCountdownSec !== null ? ` · ${turnCountdownSec}s` : ''}
                   </span>
                 )}
                 {room.phase === 'playing' && room.turnPlayerId !== room.selfId && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
+                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">
                     {turnPlayer ? `等待 ${turnPlayer.nickname}…` : '自动发牌中…'}
                   </span>
                 )}

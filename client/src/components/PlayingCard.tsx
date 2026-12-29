@@ -33,10 +33,10 @@ interface PlayingCardProps {
 }
 
 const SIZE_CLASSES = {
-  xs: 'w-7 h-10 rounded-[5px] text-[10px]',
-  sm: 'w-10 h-14 rounded-lg text-xs',
-  md: 'w-12 h-[68px] sm:w-14 sm:h-20 rounded-xl text-sm',
-  lg: 'w-[58px] h-[82px] sm:w-16 sm:h-[92px] rounded-xl text-base',
+  xs: 'w-5 h-7 sm:w-7 sm:h-10 rounded-[4px] sm:rounded-[5px] text-[8px] sm:text-[10px]',
+  sm: 'w-8 h-11 sm:w-10 sm:h-14 rounded-md sm:rounded-lg text-[10px] sm:text-xs',
+  md: 'w-10 h-[56px] sm:w-14 sm:h-20 rounded-lg sm:rounded-xl text-xs sm:text-sm',
+  lg: 'w-11 h-[62px] sm:w-16 sm:h-[92px] rounded-lg sm:rounded-xl text-sm sm:text-base',
 };
 
 export function PlayingCard({

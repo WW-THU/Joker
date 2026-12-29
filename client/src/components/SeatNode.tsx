@@ -49,24 +49,28 @@ export function SeatNode({
 }: SeatNodeProps) {
   const isFolded = player.status === 'folded';
   const actionBadge = formatLastAction(player.lastAction);
+  const actionAlreadyShowsBet =
+    player.lastAction !== undefined &&
+    player.lastAction.amount !== undefined &&
+    player.lastAction.amount > 0;
 
   return (
     <div
       className={`relative flex flex-col items-center select-none transition-all duration-200 ${
         isFolded ? 'opacity-60' : ''
-      } ${player.isTurn ? 'z-30 scale-[1.06]' : ''}`}
+      } ${player.isTurn ? 'z-30 sm:scale-[1.05]' : ''}`}
     >
       {/* Prominent Active Turn Floating Badge */}
       {player.isTurn && (
-        <div className="animate-gentle-bob mb-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-black text-amber-950 shadow-md border border-white whitespace-nowrap">
+        <div className="animate-gentle-bob mb-0.5 sm:mb-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-2 py-0.5 sm:px-2.5 text-[9px] sm:text-[11px] font-black text-amber-950 shadow-md border border-white whitespace-nowrap">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-white animate-ping" />
-          <span>{turnCountdownSec !== null ? `行动中 ${turnCountdownSec}s` : '行动中…'}</span>
+          <span>{turnCountdownSec !== null ? `行动 ${turnCountdownSec}s` : '行动中'}</span>
         </div>
       )}
 
       {/* Opponent Hole Cards (Self cards are shown larger in bottom HUD) */}
       {!isSelf && (player.holeCards || player.hasCards) && (
-        <div className="mb-1 flex -space-x-2">
+        <div className="mb-0.5 sm:mb-1 flex -space-x-1.5 sm:-space-x-2">
           {player.holeCards ? (
             player.holeCards.map((card, i) => (
               <PlayingCard
@@ -88,8 +92,10 @@ export function SeatNode({
 
       {/* Main Seat Card */}
       <div
-        className={`relative flex items-center gap-1.5 sm:gap-2 rounded-2xl px-2 py-1.5 sm:px-2.5 sm:py-2 backdrop-blur-sm border-2 transition-all ${
-          compact ? 'min-w-[92px] max-w-[118px]' : 'min-w-[108px] max-w-[146px]'
+        className={`relative flex items-center gap-1 sm:gap-2 rounded-xl sm:rounded-2xl px-1.5 py-1 sm:px-2.5 sm:py-2 backdrop-blur-sm border-2 transition-all ${
+          compact
+            ? 'min-w-[74px] max-w-[92px] sm:min-w-[98px] sm:max-w-[122px]'
+            : 'min-w-[82px] max-w-[106px] sm:min-w-[108px] sm:max-w-[146px]'
         } ${
           isWinner
             ? 'bg-amber-50/95 border-amber-400 ring-2 ring-amber-300/80 shadow-[0_6px_16px_rgba(15,23,42,0.14)]'
@@ -106,7 +112,7 @@ export function SeatNode({
             <span className="pointer-events-none absolute -inset-1 rounded-full bg-amber-400/50 animate-ping" />
           )}
           <div
-            className={`relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full text-lg sm:text-xl transition-transform ${
+            className={`relative flex h-6 w-6 sm:h-9 sm:w-9 items-center justify-center rounded-full text-sm sm:text-xl transition-transform ${
               player.isTurn
                 ? 'bg-gradient-to-br from-amber-200 to-orange-200 ring-2 ring-amber-500 scale-105 shadow-sm'
                 : 'bg-emerald-50 border border-emerald-100'
@@ -116,7 +122,7 @@ export function SeatNode({
             {player.isTurn && (
               <span
                 title="正在做决定"
-                className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-orange-500 text-[9px] text-white shadow ring-2 ring-white"
+                className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center rounded-full bg-orange-500 text-[8px] sm:text-[9px] text-white shadow ring-1 sm:ring-2 ring-white"
               >
                 ⚡
               </span>
@@ -124,13 +130,13 @@ export function SeatNode({
             {!player.connected && !player.isTurn && (
               <span
                 title="暂时离线"
-                className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-slate-400 ring-2 ring-white"
+                className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-slate-400 ring-1 sm:ring-2 ring-white"
               />
             )}
             {player.isHost && (
               <span
                 title="房主"
-                className="absolute -top-1.5 -left-1 rounded-full bg-amber-400 px-1 text-[8px] font-extrabold text-amber-950 shadow-sm"
+                className="absolute -top-1.5 -left-1 rounded-full bg-amber-400 px-1 text-[7px] sm:text-[8px] font-extrabold text-amber-950 shadow-sm"
               >
                 房
               </span>
@@ -140,31 +146,31 @@ export function SeatNode({
 
         {/* Name & Chips */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1">
-            <span className="truncate text-[11px] sm:text-xs font-bold text-slate-800">
+          <div className="flex items-center gap-0.5">
+            <span className="truncate text-[10px] sm:text-xs font-bold text-slate-800 leading-tight">
               {player.nickname}
             </span>
           </div>
-          <div className="flex items-center gap-0.5 text-[11px] sm:text-xs font-extrabold text-emerald-700">
-            <span className="text-[11px] shrink-0">🍪</span>
+          <div className="flex items-center gap-0.5 text-[10px] sm:text-xs font-extrabold text-emerald-700 leading-tight mt-0.5">
+            <span className="text-[9px] sm:text-[11px] shrink-0">🍪</span>
             <span className="truncate">{player.chips.toLocaleString()}</span>
           </div>
         </div>
 
         {/* Position Pills (D / SB / BB) */}
-        <div className="absolute -top-2.5 right-1.5 flex items-center gap-0.5">
+        <div className="absolute -top-2 right-0.5 sm:-top-2.5 sm:right-1.5 flex items-center gap-0.5">
           {player.isDealer && (
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[10px] font-black text-amber-950 shadow border border-white">
+            <span className="flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-amber-400 text-[8px] sm:text-[10px] font-black text-amber-950 shadow border border-white">
               D
             </span>
           )}
           {player.isSmallBlind && (
-            <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow border border-white">
+            <span className="rounded-full bg-sky-500 px-1 sm:px-1.5 py-0.2 sm:py-0.5 text-[8px] sm:text-[9px] font-bold text-white shadow border border-white leading-tight">
               SB
             </span>
           )}
           {player.isBigBlind && (
-            <span className="rounded-full bg-violet-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow border border-white">
+            <span className="rounded-full bg-violet-500 px-1 sm:px-1.5 py-0.2 sm:py-0.5 text-[8px] sm:text-[9px] font-bold text-white shadow border border-white leading-tight">
               BB
             </span>
           )}
@@ -172,27 +178,27 @@ export function SeatNode({
       </div>
 
       {/* Showdown hand label or Win amount or Current street bet */}
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-1">
+      <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center justify-center gap-0.5 sm:gap-1">
         {player.wonAmount && player.wonAmount > 0 ? (
-          <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] sm:text-xs font-black text-amber-950 shadow">
+          <span className="rounded-full bg-amber-400 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-xs font-black text-amber-950 shadow whitespace-nowrap">
             +{player.wonAmount.toLocaleString()}
             {player.evaluatedHand ? ` · ${player.evaluatedHand.labelZh}` : ''}
           </span>
         ) : player.evaluatedHand ? (
-          <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm">
+          <span className="rounded-full bg-white/90 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-slate-700 shadow-sm whitespace-nowrap">
             {player.evaluatedHand.labelZh}
           </span>
         ) : actionBadge ? (
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm ${actionBadge.tone}`}
+            className={`rounded-full px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold shadow-sm whitespace-nowrap ${actionBadge.tone}`}
           >
             {actionBadge.text}
           </span>
         ) : null}
 
-        {player.currentBet > 0 && !player.wonAmount && (
-          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-950/75 px-2 py-0.5 text-[10px] font-bold text-amber-300 backdrop-blur-xs">
-            <span>●</span>
+        {player.currentBet > 0 && !player.wonAmount && !actionAlreadyShowsBet && (
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-950/75 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-amber-300 backdrop-blur-xs whitespace-nowrap">
+            <span>🍪</span>
             <span>{player.currentBet}</span>
           </span>
         )}

@@ -142,19 +142,19 @@ export function ActionBar({
       )}
 
       {/* Main Action Pill Row */}
-      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 sm:gap-2">
         {/* Fold */}
         <button
           type="button"
           disabled={disabled || !options.canFold}
           onClick={() => onAction('fold')}
-          className="flex flex-col items-center justify-center rounded-2xl bg-rose-50 border border-rose-200 border-b-4 border-b-rose-300 py-2.5 px-2 text-rose-600 font-extrabold active:border-b active:translate-y-0.5 transition disabled:opacity-40"
+          className="flex flex-col items-center justify-center rounded-xl sm:rounded-2xl bg-rose-50 border border-rose-200 border-b-3 sm:border-b-4 border-b-rose-300 py-1.5 sm:py-2.5 px-2 text-rose-600 font-extrabold active:border-b active:translate-y-0.5 transition disabled:opacity-40"
         >
-          <span className="text-sm sm:text-base flex items-center gap-1">
+          <span className="text-xs sm:text-base flex items-center gap-1">
             <ShieldAlert className="w-4 h-4 hidden sm:inline" />
             弃牌
           </span>
-          <span className="text-[10px] font-semibold opacity-70">Fold</span>
+          <span className="hidden sm:block text-[10px] font-semibold opacity-70">Fold</span>
         </button>
 
         {/* Check or Call */}
@@ -163,33 +163,33 @@ export function ActionBar({
             type="button"
             disabled={disabled}
             onClick={() => onAction('check')}
-            className="flex flex-col items-center justify-center rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
+            className="flex flex-col items-center justify-center rounded-xl sm:rounded-2xl bg-emerald-500 border-b-3 sm:border-b-4 border-emerald-700 py-1.5 sm:py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
           >
-            <span className="text-sm sm:text-base">过牌</span>
-            <span className="text-[10px] font-semibold opacity-85">Check</span>
+            <span className="text-xs sm:text-base">过牌</span>
+            <span className="hidden sm:block text-[10px] font-semibold opacity-85">Check</span>
           </button>
         ) : options.canCall ? (
           <button
             type="button"
             disabled={disabled}
             onClick={() => onAction('call')}
-            className="flex flex-col items-center justify-center rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
+            className="flex flex-col items-center justify-center rounded-xl sm:rounded-2xl bg-emerald-500 border-b-3 sm:border-b-4 border-emerald-700 py-1.5 sm:py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
           >
-            <span className="text-sm sm:text-base">跟注 {options.callAmount}</span>
-            <span className="text-[10px] font-semibold opacity-85">Call</span>
+            <span className="text-xs sm:text-base">跟注 {options.callAmount}</span>
+            <span className="hidden sm:block text-[10px] font-semibold opacity-85">Call</span>
           </button>
         ) : (
           <button
             type="button"
             disabled={disabled || !options.canAllIn}
             onClick={() => onAction('all_in')}
-            className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-orange-500 to-rose-500 border-b-4 border-rose-700 py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
+            className="flex flex-col items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-b from-orange-500 to-rose-500 border-b-3 sm:border-b-4 border-rose-700 py-1.5 sm:py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
           >
-            <span className="text-sm sm:text-base flex items-center gap-1">
-              <Flame className="w-4 h-4" />
+            <span className="text-xs sm:text-base flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               全下 {options.allInAmount}
             </span>
-            <span className="text-[10px] font-semibold opacity-85">All-In</span>
+            <span className="hidden sm:block text-[10px] font-semibold opacity-85">All-In</span>
           </button>
         )}
 
@@ -199,19 +199,19 @@ export function ActionBar({
             type="button"
             disabled={disabled}
             onClick={() => setRaiseOpen((v) => !v)}
-            className={`flex flex-col items-center justify-center rounded-2xl border-b-4 py-2.5 px-2 font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40 ${
+            className={`flex flex-col items-center justify-center rounded-xl sm:rounded-2xl border-b-3 sm:border-b-4 py-1.5 sm:py-2.5 px-2 font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40 ${
               raiseOpen
                 ? 'bg-amber-500 border-amber-700 text-white'
                 : 'bg-amber-400 border-amber-600 text-amber-950'
             }`}
           >
-            <span className="text-sm sm:text-base flex items-center gap-0.5">
+            <span className="text-xs sm:text-base flex items-center gap-0.5">
               {options.canBet ? '下注' : '加注'}
               <ChevronUp
-                className={`w-4 h-4 transition-transform ${raiseOpen ? 'rotate-180' : ''}`}
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform ${raiseOpen ? 'rotate-180' : ''}`}
               />
             </span>
-            <span className="text-[10px] font-semibold opacity-80">
+            <span className="hidden sm:block text-[10px] font-semibold opacity-80">
               {options.minRaiseTo}+
             </span>
           </button>
@@ -220,15 +220,13 @@ export function ActionBar({
             type="button"
             disabled={disabled || !options.canAllIn}
             onClick={() => onAction('all_in')}
-            className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-orange-500 to-rose-500 border-b-4 border-rose-700 py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
+            className="flex flex-col items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-b from-orange-500 to-rose-500 border-b-3 sm:border-b-4 border-rose-700 py-1.5 sm:py-2.5 px-2 text-white font-extrabold shadow-sm active:border-b-0 active:translate-y-0.5 transition disabled:opacity-40"
           >
-            <span className="text-sm sm:text-base flex items-center gap-1">
-              <Flame className="w-4 h-4" />
-              全下
+            <span className="text-xs sm:text-base flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              全下 {options.allInAmount}
             </span>
-            <span className="text-[10px] font-semibold opacity-85">
-              {options.allInAmount}
-            </span>
+            <span className="hidden sm:block text-[10px] font-semibold opacity-85">All-In</span>
           </button>
         )}
 
