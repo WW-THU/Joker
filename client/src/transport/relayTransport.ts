@@ -1,0 +1,824 @@
+import type {
+  CreateRoomPayload,
+  JoinRoomPayload,
+  PlayerActionPayload,
+  RebuyPayload,
+  ReconnectPayload,
+  RoomAuthResponse,
+  RoomConfig,
+  RoomStateView,
+} from '@shared/types';
+import { secureRandomInt } from '@engine/deck';
+import { PokerTableEngine } from '@engine/gameEngine';
+import { MqttWsClient } from './mqttClient';
+import type { RoomTransport, SimpleAck } from './types';
+
+const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const TOPIC_PREFIX = 'joker-holdem-2026-v1';
+const AUTO_NEXT_HAND_MS = 5000;
+const AUTO_RUNOUT_STEP_MS = 1100;
+const GUEST_HEARTBEAT_MS = 12000;
+const GUEST_OFFLINE_TIMEOUT_MS = 40000;
+
+export const DEFAULT_MQTT_BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
+
+type WireMessage =
+  | { type: 'req'; reqId: string; clientId: string; event: string; payload?: unknown }
+  | { type: 'ack'; reqId: string; res: unknown }
+  | { type: 'state'; state: RoomStateView }
+  | { type: 'heartbeat'; clientId: string };
+
+function randomHex(byteLen: number): string {
+  const bytes = new Uint8Array(byteLen);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function generateRoomCode(): string {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += ROOM_CODE_CHARS[secureRandomInt(ROOM_CODE_CHARS.length)];
+  }
+  return code;
+}
+
+function hostTopic(roomCode: string): string {
+  return `${TOPIC_PREFIX}/${roomCode.toUpperCase()}/host`;
+}
+
+function clientTopic(roomCode: string, clientId: string): string {
+  return `${TOPIC_PREFIX}/${roomCode.toUpperCase()}/c/${clientId}`;
+}
+
+export class RelayRoomTransport implements RoomTransport {
+  public readonly mode = 'p2p' as const;
+  private readonly brokerUrl: string;
+
+  private stateListeners = new Set<(state: RoomStateView) => void>();
+  private reconnectListeners = new Set<() => void>();
+
+  private role: 'idle' | 'host' | 'guest' = 'idle';
+  private mqtt: MqttWsClient | null = null;
+  private myClientId = `jkr_${randomHex(6)}`;
+  private activeRoomCode: string | null = null;
+
+  // Host state
+  private engine: PokerTableEngine | null = null;
+  private hostPlayerId: string | null = null;
+  private clientToPlayer = new Map<string, string>();
+  private playerToClient = new Map<string, string>();
+  private clientLastSeen = new Map<string, number>();
+  private turnTimer: ReturnType<typeof setTimeout> | null = null;
+  private turnDeadline: number | null = null;
+  private runoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private nextHandTimer: ReturnType<typeof setTimeout> | null = null;
+  private autoNextHandAt: number | null = null;
+  private presenceSweepTimer: ReturnType<typeof setInterval> | null = null;
+
+  // Guest state
+  private pendingAcks = new Map<string, (res: unknown) => void>();
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private guestSessionToken: string | null = null;
+
+  private beforeUnloadHandler = (e: BeforeUnloadEvent) => {
+    if (this.role === 'host' && this.engine && this.engine.phase !== 'finished') {
+      e.preventDefault();
+      e.returnValue = '你是当前房主，关闭页面会导致房间解散，确定离开吗？';
+    }
+  };
+
+  constructor(brokerUrl = DEFAULT_MQTT_BROKER_URL) {
+    this.brokerUrl = brokerUrl;
+  }
+
+  public onState(listener: (state: RoomStateView) => void): () => void {
+    this.stateListeners.add(listener);
+    return () => {
+      this.stateListeners.delete(listener);
+    };
+  }
+
+  public onReconnectNeeded(listener: () => void): () => void {
+    this.reconnectListeners.add(listener);
+    queueMicrotask(listener);
+    return () => {
+      this.reconnectListeners.delete(listener);
+    };
+  }
+
+  private emitLocalState(state: RoomStateView): void {
+    for (const fn of this.stateListeners) {
+      fn(state);
+    }
+  }
+
+  private clearAllTimers(): void {
+    if (this.turnTimer !== null) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+    this.turnDeadline = null;
+    if (this.runoutTimer !== null) {
+      clearTimeout(this.runoutTimer);
+      this.runoutTimer = null;
+    }
+    if (this.nextHandTimer !== null) {
+      clearTimeout(this.nextHandTimer);
+      this.nextHandTimer = null;
+    }
+    this.autoNextHandAt = null;
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.presenceSweepTimer !== null) {
+      clearInterval(this.presenceSweepTimer);
+      this.presenceSweepTimer = null;
+    }
+  }
+
+  private clearTurnTimer(): void {
+    if (this.turnTimer !== null) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = null;
+    }
+    this.turnDeadline = null;
+  }
+
+  private clearNextHandTimer(): void {
+    if (this.nextHandTimer !== null) {
+      clearTimeout(this.nextHandTimer);
+      this.nextHandTimer = null;
+    }
+    this.autoNextHandAt = null;
+  }
+
+  private teardown(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', this.beforeUnloadHandler);
+    }
+    this.clearAllTimers();
+
+    for (const resolve of this.pendingAcks.values()) {
+      resolve({ ok: false, error: '连接已断开' });
+    }
+    this.pendingAcks.clear();
+
+    if (this.mqtt) {
+      this.mqtt.close();
+      this.mqtt = null;
+    }
+
+    this.clientToPlayer.clear();
+    this.playerToClient.clear();
+    this.clientLastSeen.clear();
+    this.engine = null;
+    this.hostPlayerId = null;
+    this.activeRoomCode = null;
+    this.guestSessionToken = null;
+    this.role = 'idle';
+  }
+
+  private broadcastHostState(): void {
+    if (!this.engine || !this.hostPlayerId || !this.activeRoomCode) return;
+
+    const extras = {
+      turnDeadline: this.turnDeadline,
+      autoNextHandAt: this.autoNextHandAt,
+    };
+
+    // Update host UI immediately
+    this.emitLocalState(this.engine.getStateViewForPlayer(this.hostPlayerId, extras));
+
+    // Publish per-player sanitized state to each guest's private client topic
+    if (!this.mqtt?.connected) return;
+    for (const [playerId, clientId] of this.playerToClient.entries()) {
+      const view = this.engine.getStateViewForPlayer(playerId, extras);
+      this.mqtt.publish(
+        clientTopic(this.activeRoomCode, clientId),
+        JSON.stringify({ type: 'state', state: view } satisfies WireMessage)
+      );
+    }
+  }
+
+  private syncHostAutomation(): void {
+    const engine = this.engine;
+    if (!engine) return;
+
+    if (engine.phase === 'playing' && engine.autoRunoutPending) {
+      this.clearTurnTimer();
+      this.clearNextHandTimer();
+      if (this.runoutTimer === null) {
+        this.runoutTimer = setTimeout(() => {
+          this.runoutTimer = null;
+          if (!this.engine) return;
+          this.engine.stepAutoRunout();
+          this.syncHostAutomation();
+          this.broadcastHostState();
+        }, AUTO_RUNOUT_STEP_MS);
+      }
+      return;
+    }
+
+    if (engine.phase === 'playing' && engine.turnPlayerId) {
+      this.clearNextHandTimer();
+      this.clearTurnTimer();
+      const timeoutSec = engine.config.turnTimeoutSec;
+      if (timeoutSec > 0) {
+        const expectedTurnId = engine.turnPlayerId;
+        const expectedHand = engine.handNumber;
+        this.turnDeadline = Date.now() + timeoutSec * 1000;
+        this.turnTimer = setTimeout(() => {
+          this.turnTimer = null;
+          this.turnDeadline = null;
+          if (
+            this.engine &&
+            this.engine.phase === 'playing' &&
+            this.engine.handNumber === expectedHand &&
+            this.engine.turnPlayerId === expectedTurnId
+          ) {
+            const p = this.engine.players.get(expectedTurnId);
+            if (p) {
+              this.engine.addLog(`${p.nickname} 行动超时，系统自动处理`, 'system');
+            }
+            this.engine.performTimeoutAction(expectedTurnId);
+            this.syncHostAutomation();
+            this.broadcastHostState();
+          }
+        }, timeoutSec * 1000);
+      }
+      return;
+    }
+
+    if (engine.phase === 'hand_result') {
+      this.clearTurnTimer();
+      if (this.nextHandTimer === null) {
+        this.autoNextHandAt = Date.now() + AUTO_NEXT_HAND_MS;
+        this.nextHandTimer = setTimeout(() => {
+          this.nextHandTimer = null;
+          this.autoNextHandAt = null;
+          if (this.engine && this.engine.phase === 'hand_result') {
+            this.engine.startNextHand();
+            this.syncHostAutomation();
+            this.broadcastHostState();
+          }
+        }, AUTO_NEXT_HAND_MS);
+      }
+      return;
+    }
+
+    this.clearTurnTimer();
+    this.clearNextHandTimer();
+    if (this.runoutTimer !== null) {
+      clearTimeout(this.runoutTimer);
+      this.runoutTimer = null;
+    }
+  }
+
+  private bindGuestClient(clientId: string, playerId: string): void {
+    const prevClient = this.playerToClient.get(playerId);
+    if (prevClient && prevClient !== clientId) {
+      this.clientToPlayer.delete(prevClient);
+      this.clientLastSeen.delete(prevClient);
+    }
+    this.clientToPlayer.set(clientId, playerId);
+    this.playerToClient.set(playerId, clientId);
+    this.clientLastSeen.set(clientId, Date.now());
+
+    const player = this.engine?.players.get(playerId);
+    if (player) {
+      player.connected = true;
+    }
+  }
+
+  private handleHostWireMessage(rawPayload: string): void {
+    let msg: WireMessage;
+    try {
+      msg = JSON.parse(rawPayload) as WireMessage;
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'heartbeat') {
+      this.clientLastSeen.set(msg.clientId, Date.now());
+      const pid = this.clientToPlayer.get(msg.clientId);
+      if (pid) {
+        const p = this.engine?.players.get(pid);
+        if (p && !p.connected) {
+          p.connected = true;
+          this.broadcastHostState();
+        }
+      }
+      return;
+    }
+
+    if (msg.type !== 'req' || !this.activeRoomCode) return;
+    this.clientLastSeen.set(msg.clientId, Date.now());
+
+    const reply = (res: unknown) => {
+      if (!this.activeRoomCode || !this.mqtt?.connected) return;
+      this.mqtt.publish(
+        clientTopic(this.activeRoomCode, msg.clientId),
+        JSON.stringify({ type: 'ack', reqId: msg.reqId, res } satisfies WireMessage)
+      );
+    };
+
+    const engine = this.engine;
+    if (!engine) {
+      reply({ ok: false, error: '房间未就绪' });
+      return;
+    }
+
+    switch (msg.event) {
+      case 'room:join': {
+        const payload = msg.payload as JoinRoomPayload;
+        if (payload?.sessionToken) {
+          const existing = Array.from(engine.players.values()).find(
+            (p) => p.token === payload.sessionToken
+          );
+          if (existing) {
+            this.bindGuestClient(msg.clientId, existing.id);
+            reply({
+              ok: true,
+              roomCode: engine.roomCode,
+              playerId: existing.id,
+              sessionToken: existing.token,
+            } satisfies RoomAuthResponse);
+            this.broadcastHostState();
+            return;
+          }
+        }
+
+        const nickname = (payload?.nickname ?? '').trim();
+        if (!nickname) {
+          reply({ ok: false, error: '请输入你的昵称' });
+          return;
+        }
+
+        const playerId = randomHex(8);
+        const sessionToken = randomHex(16);
+        engine.addPlayer({
+          id: playerId,
+          token: sessionToken,
+          nickname,
+          avatar: payload.avatar || '🐼',
+          isHost: false,
+        });
+        this.bindGuestClient(msg.clientId, playerId);
+        reply({
+          ok: true,
+          roomCode: engine.roomCode,
+          playerId,
+          sessionToken,
+        } satisfies RoomAuthResponse);
+        this.broadcastHostState();
+        return;
+      }
+
+      case 'room:reconnect': {
+        const payload = msg.payload as ReconnectPayload;
+        const existing = Array.from(engine.players.values()).find(
+          (p) => p.token === payload?.sessionToken
+        );
+        if (!existing) {
+          reply({ ok: false, error: '未找到历史会话，请重新输入昵称加入' });
+          return;
+        }
+        this.bindGuestClient(msg.clientId, existing.id);
+        reply({
+          ok: true,
+          roomCode: engine.roomCode,
+          playerId: existing.id,
+          sessionToken: existing.token,
+        } satisfies RoomAuthResponse);
+        this.broadcastHostState();
+        return;
+      }
+
+      case 'game:action': {
+        const pid = this.clientToPlayer.get(msg.clientId);
+        if (!pid) return reply({ ok: false, error: '未加入房间' });
+        const payload = msg.payload as PlayerActionPayload;
+        const res = engine.performAction(pid, payload.action, payload.amount);
+        reply(res);
+        if (res.ok) {
+          this.syncHostAutomation();
+          this.broadcastHostState();
+        }
+        return;
+      }
+
+      case 'room:sit': {
+        const pid = this.clientToPlayer.get(msg.clientId);
+        if (!pid) return reply({ ok: false, error: '未加入房间' });
+        const res = engine.requestSeat(pid, msg.payload as number | undefined);
+        reply(res);
+        if (res.ok) this.broadcastHostState();
+        return;
+      }
+
+      case 'room:stand': {
+        const pid = this.clientToPlayer.get(msg.clientId);
+        if (!pid) return reply({ ok: false, error: '未加入房间' });
+        const res = engine.standUpToSpectate(pid);
+        reply(res);
+        if (res.ok) this.broadcastHostState();
+        return;
+      }
+
+      case 'room:show_cards': {
+        const pid = this.clientToPlayer.get(msg.clientId);
+        if (!pid) return reply({ ok: false });
+        const ok = engine.showFoldWinnerCards(pid);
+        reply({ ok });
+        if (ok) this.broadcastHostState();
+        return;
+      }
+
+      case 'room:leave': {
+        const pid = this.clientToPlayer.get(msg.clientId);
+        if (pid) {
+          this.clientToPlayer.delete(msg.clientId);
+          this.clientLastSeen.delete(msg.clientId);
+          if (this.playerToClient.get(pid) === msg.clientId) {
+            this.playerToClient.delete(pid);
+            const p = engine.players.get(pid);
+            if (p) {
+              p.connected = false;
+              this.broadcastHostState();
+            }
+          }
+        }
+        reply({ ok: true });
+        return;
+      }
+
+      default:
+        reply({ ok: false, error: '不支持的操作' });
+    }
+  }
+
+  private handleGuestWireMessage(rawPayload: string): void {
+    let msg: WireMessage;
+    try {
+      msg = JSON.parse(rawPayload) as WireMessage;
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'state') {
+      this.emitLocalState(msg.state);
+    } else if (msg.type === 'ack') {
+      const cb = this.pendingAcks.get(msg.reqId);
+      if (cb) {
+        this.pendingAcks.delete(msg.reqId);
+        cb(msg.res);
+      }
+    }
+  }
+
+  public async createRoom(payload: CreateRoomPayload): Promise<RoomAuthResponse> {
+    const nickname = (payload.nickname ?? '').trim();
+    if (!nickname) {
+      return { ok: false, error: '请输入你的昵称' };
+    }
+
+    this.teardown();
+    const roomCode = generateRoomCode();
+    this.myClientId = `jkr_h_${randomHex(5)}`;
+
+    const mqtt = new MqttWsClient({
+      brokerUrl: this.brokerUrl,
+      clientId: this.myClientId,
+      connectTimeoutMs: 10000,
+      onMessage: (_topic, data) => this.handleHostWireMessage(data),
+      onReconnected: () => {
+        this.broadcastHostState();
+      },
+    });
+
+    try {
+      await mqtt.connect();
+      await mqtt.subscribe(hostTopic(roomCode));
+    } catch (err) {
+      mqtt.close();
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : '连接实时中继服务失败，请重试',
+      };
+    }
+
+    const engine = new PokerTableEngine(roomCode, payload.config);
+    const playerId = randomHex(8);
+    const sessionToken = randomHex(16);
+    engine.addPlayer({
+      id: playerId,
+      token: sessionToken,
+      nickname,
+      avatar: payload.avatar || '🦊',
+      isHost: true,
+    });
+
+    this.role = 'host';
+    this.mqtt = mqtt;
+    this.engine = engine;
+    this.hostPlayerId = playerId;
+    this.activeRoomCode = roomCode;
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', this.beforeUnloadHandler);
+    }
+
+    this.presenceSweepTimer = setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      for (const [cid, lastSeen] of this.clientLastSeen.entries()) {
+        if (now - lastSeen > GUEST_OFFLINE_TIMEOUT_MS) {
+          const pid = this.clientToPlayer.get(cid);
+          if (pid) {
+            const p = this.engine?.players.get(pid);
+            if (p && p.connected) {
+              p.connected = false;
+              changed = true;
+            }
+          }
+        }
+      }
+      if (changed) this.broadcastHostState();
+    }, 15000);
+
+    this.broadcastHostState();
+    return { ok: true, roomCode, playerId, sessionToken };
+  }
+
+  private async ensureGuestChannel(roomCode: string): Promise<{ ok: boolean; error?: string }> {
+    const upper = roomCode.trim().toUpperCase();
+    if (
+      this.role === 'guest' &&
+      this.activeRoomCode === upper &&
+      this.mqtt?.connected
+    ) {
+      return { ok: true };
+    }
+
+    this.teardown();
+    this.myClientId = `jkr_g_${randomHex(6)}`;
+
+    const mqtt = new MqttWsClient({
+      brokerUrl: this.brokerUrl,
+      clientId: this.myClientId,
+      connectTimeoutMs: 10000,
+      onMessage: (_topic, data) => this.handleGuestWireMessage(data),
+      onReconnected: () => {
+        if (this.activeRoomCode && this.guestSessionToken) {
+          void this.sendGuestRequest<RoomAuthResponse>('room:reconnect', {
+            roomCode: this.activeRoomCode,
+            sessionToken: this.guestSessionToken,
+          });
+        }
+      },
+    });
+
+    try {
+      await mqtt.connect();
+      await mqtt.subscribe(clientTopic(upper, this.myClientId));
+    } catch (err) {
+      mqtt.close();
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : '连接实时中继服务失败，请重试',
+      };
+    }
+
+    this.role = 'guest';
+    this.mqtt = mqtt;
+    this.activeRoomCode = upper;
+
+    this.heartbeatTimer = setInterval(() => {
+      if (this.activeRoomCode && this.mqtt?.connected) {
+        this.mqtt.publish(
+          hostTopic(this.activeRoomCode),
+          JSON.stringify({
+            type: 'heartbeat',
+            clientId: this.myClientId,
+          } satisfies WireMessage)
+        );
+      }
+    }, GUEST_HEARTBEAT_MS);
+
+    return { ok: true };
+  }
+
+  private sendGuestRequest<T>(event: string, payload?: unknown, timeoutMs = 9000): Promise<T> {
+    return new Promise<T>((resolve) => {
+      if (!this.activeRoomCode || !this.mqtt?.connected) {
+        resolve({ ok: false, error: '与房主连接已断开，请刷新重连' } as T);
+        return;
+      }
+
+      const reqId = randomHex(6);
+      const timer = setTimeout(() => {
+        if (this.pendingAcks.has(reqId)) {
+          this.pendingAcks.delete(reqId);
+          resolve({
+            ok: false,
+            error:
+              event === 'room:join' || event === 'room:reconnect'
+                ? '未收到房主响应：请确认房间号正确，且房主网页处于打开状态'
+                : '操作响应超时，请重试',
+          } as T);
+        }
+      }, timeoutMs);
+
+      this.pendingAcks.set(reqId, (res) => {
+        clearTimeout(timer);
+        resolve(res as T);
+      });
+
+      const ok = this.mqtt.publish(
+        hostTopic(this.activeRoomCode),
+        JSON.stringify({
+          type: 'req',
+          reqId,
+          clientId: this.myClientId,
+          event,
+          payload,
+        } satisfies WireMessage)
+      );
+
+      if (!ok) {
+        clearTimeout(timer);
+        this.pendingAcks.delete(reqId);
+        resolve({ ok: false, error: '发送请求失败，请检查网络' } as T);
+      }
+    });
+  }
+
+  public async joinRoom(payload: JoinRoomPayload): Promise<RoomAuthResponse> {
+    const code = (payload.roomCode ?? '').trim().toUpperCase();
+    if (!code) return { ok: false, error: '请输入 6 位房间号' };
+
+    const chan = await this.ensureGuestChannel(code);
+    if (!chan.ok) return { ok: false, error: chan.error };
+
+    const res = await this.sendGuestRequest<RoomAuthResponse>('room:join', {
+      ...payload,
+      roomCode: code,
+    });
+    if (res.ok && res.sessionToken) {
+      this.guestSessionToken = res.sessionToken;
+    } else {
+      this.teardown();
+    }
+    return res;
+  }
+
+  public async reconnectRoom(payload: ReconnectPayload): Promise<RoomAuthResponse> {
+    const code = (payload.roomCode ?? '').trim().toUpperCase();
+    if (!code || !payload.sessionToken) {
+      return { ok: false, error: '无效重连参数' };
+    }
+    if (this.role === 'host' && this.engine?.roomCode === code && this.hostPlayerId) {
+      this.broadcastHostState();
+      return {
+        ok: true,
+        roomCode: code,
+        playerId: this.hostPlayerId,
+        sessionToken: payload.sessionToken,
+      };
+    }
+
+    const chan = await this.ensureGuestChannel(code);
+    if (!chan.ok) return { ok: false, error: chan.error };
+
+    const res = await this.sendGuestRequest<RoomAuthResponse>('room:reconnect', {
+      roomCode: code,
+      sessionToken: payload.sessionToken,
+    });
+    if (res.ok && res.sessionToken) {
+      this.guestSessionToken = res.sessionToken;
+    } else {
+      this.teardown();
+    }
+    return res;
+  }
+
+  public async startGame(): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const res = this.engine.startGame(this.hostPlayerId);
+      if (res.ok) {
+        this.syncHostAutomation();
+        this.broadcastHostState();
+      }
+      return res;
+    }
+    return { ok: false, error: '只有房主可以开始游戏' };
+  }
+
+  public async nextHand(): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine) {
+      if (this.engine.phase !== 'hand_result' && this.engine.phase !== 'paused_for_rebuy') {
+        return { ok: false, error: '当前阶段无法开始下一手' };
+      }
+      this.clearNextHandTimer();
+      const res = this.engine.startNextHand();
+      if (res.ok) {
+        this.syncHostAutomation();
+        this.broadcastHostState();
+      }
+      return res;
+    }
+    return { ok: false, error: '只有房主可以开始下一手' };
+  }
+
+  public async performAction(payload: PlayerActionPayload): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const res = this.engine.performAction(this.hostPlayerId, payload.action, payload.amount);
+      if (res.ok) {
+        this.syncHostAutomation();
+        this.broadcastHostState();
+      }
+      return res;
+    }
+    return this.sendGuestRequest<SimpleAck>('game:action', payload);
+  }
+
+  public async sit(preferredSeat?: number): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const res = this.engine.requestSeat(this.hostPlayerId, preferredSeat);
+      if (res.ok) this.broadcastHostState();
+      return res;
+    }
+    return this.sendGuestRequest<SimpleAck>('room:sit', preferredSeat);
+  }
+
+  public async stand(): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const res = this.engine.standUpToSpectate(this.hostPlayerId);
+      if (res.ok) this.broadcastHostState();
+      return res;
+    }
+    return this.sendGuestRequest<SimpleAck>('room:stand');
+  }
+
+  public async rebuy(payload: RebuyPayload): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const res = this.engine.grantHostRebuy(
+        this.hostPlayerId,
+        payload.targetPlayerId,
+        payload.amount
+      );
+      if (res.ok) this.broadcastHostState();
+      return res;
+    }
+    return { ok: false, error: '只有房主可以进行补码操作' };
+  }
+
+  public async endGame(): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine) {
+      this.clearAllTimers();
+      this.engine.finishGame('房主提前结束了本场对局');
+      this.broadcastHostState();
+      return { ok: true };
+    }
+    return { ok: false, error: '只有房主可以结束本场对局' };
+  }
+
+  public async resetGame(newConfig?: Partial<RoomConfig>): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      this.clearAllTimers();
+      const res = this.engine.resetForNewGame(this.hostPlayerId, newConfig);
+      if (res.ok) this.broadcastHostState();
+      return res;
+    }
+    return { ok: false, error: '只有房主可以重新开局' };
+  }
+
+  public async showCards(): Promise<{ ok: boolean }> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const ok = this.engine.showFoldWinnerCards(this.hostPlayerId);
+      if (ok) this.broadcastHostState();
+      return { ok };
+    }
+    return this.sendGuestRequest<{ ok: boolean }>('room:show_cards');
+  }
+
+  public leaveRoom(): void {
+    if (this.role === 'guest' && this.activeRoomCode && this.mqtt?.connected) {
+      this.mqtt.publish(
+        hostTopic(this.activeRoomCode),
+        JSON.stringify({
+          type: 'req',
+          reqId: 'leave',
+          clientId: this.myClientId,
+          event: 'room:leave',
+        } satisfies WireMessage)
+      );
+    }
+    this.teardown();
+  }
+}

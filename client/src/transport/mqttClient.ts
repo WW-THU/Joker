@@ -1,0 +1,379 @@
+/**
+ * Lightweight, zero-dependency MQTT 3.1.1 over WebSocket (WSS) client.
+ * Works identically in browsers and Node.js 20+ via globalThis.WebSocket,
+ * completely bypassing WebRTC NAT/STUN/TURN traversal issues on mobile 4G/5G networks.
+ */
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
+function encodeRemainingLength(length: number): number[] {
+  const bytes: number[] = [];
+  let x = length;
+  do {
+    let encodedByte = x % 128;
+    x = Math.floor(x / 128);
+    if (x > 0) encodedByte |= 0x80;
+    bytes.push(encodedByte);
+  } while (x > 0);
+  return bytes;
+}
+
+function encodeUtf8String(str: string): Uint8Array {
+  const payload = textEncoder.encode(str);
+  const out = new Uint8Array(2 + payload.length);
+  out[0] = (payload.length >> 8) & 0xff;
+  out[1] = payload.length & 0xff;
+  out.set(payload, 2);
+  return out;
+}
+
+function concatBytes(parts: Uint8Array[]): Uint8Array {
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.length;
+  }
+  return out;
+}
+
+function buildPacket(firstByte: number, bodyParts: Uint8Array[]): Uint8Array {
+  const body = concatBytes(bodyParts);
+  const remLen = new Uint8Array(encodeRemainingLength(body.length));
+  const out = new Uint8Array(1 + remLen.length + body.length);
+  out[0] = firstByte;
+  out.set(remLen, 1);
+  out.set(body, 1 + remLen.length);
+  return out;
+}
+
+function buildConnectPacket(clientId: string, keepAliveSec = 30): Uint8Array {
+  const protocolName = encodeUtf8String('MQTT');
+  const headerRest = new Uint8Array([
+    0x04, // MQTT 3.1.1
+    0x02, // Clean Session = 1
+    (keepAliveSec >> 8) & 0xff,
+    keepAliveSec & 0xff,
+  ]);
+  const clientIdBytes = encodeUtf8String(clientId);
+  return buildPacket(0x10, [protocolName, headerRest, clientIdBytes]);
+}
+
+function buildSubscribePacket(packetId: number, topic: string): Uint8Array {
+  const idBytes = new Uint8Array([(packetId >> 8) & 0xff, packetId & 0xff]);
+  const topicBytes = encodeUtf8String(topic);
+  const qosByte = new Uint8Array([0x00]); // QoS 0
+  return buildPacket(0x82, [idBytes, topicBytes, qosByte]);
+}
+
+function buildPublishPacket(topic: string, payloadStr: string): Uint8Array {
+  const topicBytes = encodeUtf8String(topic);
+  const payloadBytes = textEncoder.encode(payloadStr);
+  return buildPacket(0x30, [topicBytes, payloadBytes]);
+}
+
+export interface MqttWsOptions {
+  brokerUrl: string;
+  clientId: string;
+  connectTimeoutMs?: number;
+  onMessage?: (topic: string, payload: string) => void;
+  onReconnected?: () => void;
+  onClose?: () => void;
+}
+
+export class MqttWsClient {
+  private readonly brokerUrl: string;
+  private readonly clientId: string;
+  private readonly connectTimeoutMs: number;
+  private readonly onMessageCb?: (topic: string, payload: string) => void;
+  private readonly onReconnectedCb?: () => void;
+  private readonly onCloseCb?: () => void;
+
+  private ws: WebSocket | null = null;
+  private recvBuf: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
+  private nextPacketId = 1;
+  private subscriptions = new Set<string>();
+  private subAckResolvers = new Map<number, () => void>();
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
+  private connectedOnce = false;
+  private isConnected = false;
+
+  constructor(options: MqttWsOptions) {
+    this.brokerUrl = options.brokerUrl;
+    this.clientId = options.clientId;
+    this.connectTimeoutMs = options.connectTimeoutMs ?? 10000;
+    this.onMessageCb = options.onMessage;
+    this.onReconnectedCb = options.onReconnected;
+    this.onCloseCb = options.onClose;
+  }
+
+  public get connected(): boolean {
+    return this.isConnected && this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  public connect(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (this.disposed) {
+        reject(new Error('Client disposed'));
+        return;
+      }
+
+      let settled = false;
+      const ws = new WebSocket(this.brokerUrl, 'mqtt');
+      ws.binaryType = 'arraybuffer';
+      this.ws = ws;
+      this.recvBuf = new Uint8Array(0);
+
+      const timeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
+          reject(new Error('连接中继服务器超时'));
+        }
+      }, this.connectTimeoutMs);
+
+      ws.onopen = () => {
+        if (this.disposed) {
+          ws.close();
+          return;
+        }
+        ws.send(buildConnectPacket(this.clientId, 30));
+      };
+
+      ws.onmessage = async (event) => {
+        let chunk: Uint8Array<ArrayBufferLike>;
+        if (event.data instanceof ArrayBuffer) {
+          chunk = new Uint8Array(event.data);
+        } else if (typeof Blob !== 'undefined' && event.data instanceof Blob) {
+          chunk = new Uint8Array(await event.data.arrayBuffer());
+        } else if (ArrayBuffer.isView(event.data)) {
+          chunk = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
+        } else {
+          return;
+        }
+
+        this.recvBuf = concatBytes([this.recvBuf, chunk]);
+        this.processBuffer(
+          () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timeout);
+              this.isConnected = true;
+              this.startPing();
+              if (this.connectedOnce) {
+                // Re-subscribe all previous topics after auto-reconnect
+                void this.resubscribeAll().then(() => {
+                  this.onReconnectedCb?.();
+                });
+              } else {
+                this.connectedOnce = true;
+              }
+              resolve();
+            }
+          },
+          (err) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timeout);
+              reject(err);
+            }
+          }
+        );
+      };
+
+      ws.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          reject(new Error('无法连接实时中继服务器'));
+        }
+      };
+
+      ws.onclose = () => {
+        this.isConnected = false;
+        this.stopPing();
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          reject(new Error('实时连接已关闭'));
+          return;
+        }
+        if (!this.disposed) {
+          this.onCloseCb?.();
+          this.scheduleReconnect();
+        }
+      };
+    });
+  }
+
+  private scheduleReconnect(): void {
+    if (this.disposed || this.reconnectTimer) return;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.disposed) return;
+      this.connect().catch(() => {
+        if (!this.disposed) this.scheduleReconnect();
+      });
+    }, 1800);
+  }
+
+  private startPing(): void {
+    this.stopPing();
+    this.pingTimer = setInterval(() => {
+      if (this.ws?.readyState === WebSocket.OPEN) {
+        try {
+          this.ws.send(new Uint8Array([0xc0, 0x00]));
+        } catch {
+          // ignore
+        }
+      }
+    }, 18000);
+  }
+
+  private stopPing(): void {
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
+  private processBuffer(onConnAck: () => void, onConnErr: (err: Error) => void): void {
+    while (this.recvBuf.length >= 2) {
+      const firstByte = this.recvBuf[0];
+      const packetType = firstByte >> 4;
+
+      // Decode variable-length Remaining Length
+      let multiplier = 1;
+      let remainingLength = 0;
+      let idx = 1;
+      let encodedByte = 0;
+      let headerComplete = false;
+
+      while (idx < this.recvBuf.length) {
+        encodedByte = this.recvBuf[idx];
+        remainingLength += (encodedByte & 0x7f) * multiplier;
+        idx += 1;
+        if ((encodedByte & 0x80) === 0) {
+          headerComplete = true;
+          break;
+        }
+        multiplier *= 128;
+        if (multiplier > 128 * 128 * 128) {
+          this.recvBuf = new Uint8Array(0);
+          return;
+        }
+      }
+
+      if (!headerComplete) return;
+      const totalPacketLen = idx + remainingLength;
+      if (this.recvBuf.length < totalPacketLen) return;
+
+      const body = this.recvBuf.subarray(idx, totalPacketLen);
+      this.recvBuf = this.recvBuf.subarray(totalPacketLen);
+
+      if (packetType === 2) {
+        // CONNACK
+        const returnCode = body[1] ?? 1;
+        if (returnCode === 0) {
+          onConnAck();
+        } else {
+          onConnErr(new Error(`中继服务器拒绝连接 (code ${returnCode})`));
+        }
+      } else if (packetType === 9) {
+        // SUBACK
+        const pid = (body[0] << 8) | body[1];
+        const resolver = this.subAckResolvers.get(pid);
+        if (resolver) {
+          this.subAckResolvers.delete(pid);
+          resolver();
+        }
+      } else if (packetType === 3) {
+        // PUBLISH
+        const qos = (firstByte >> 1) & 0x03;
+        if (body.length < 2) continue;
+        const topicLen = (body[0] << 8) | body[1];
+        const topicStart = 2;
+        const topicEnd = topicStart + topicLen;
+        if (body.length < topicEnd) continue;
+        const topic = textDecoder.decode(body.subarray(topicStart, topicEnd));
+        let payloadStart = topicEnd;
+        if (qos > 0) {
+          payloadStart += 2; // skip packet identifier
+        }
+        const payload = textDecoder.decode(body.subarray(payloadStart));
+        this.onMessageCb?.(topic, payload);
+      }
+      // PINGRESP (13) needs no action
+    }
+  }
+
+  public subscribe(topic: string): Promise<void> {
+    this.subscriptions.add(topic);
+    if (!this.connected || !this.ws) {
+      return Promise.resolve();
+    }
+    const packetId = this.nextPacketId;
+    this.nextPacketId = this.nextPacketId >= 65535 ? 1 : this.nextPacketId + 1;
+
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        this.subAckResolvers.delete(packetId);
+        resolve();
+      }, 4000);
+
+      this.subAckResolvers.set(packetId, () => {
+        clearTimeout(timeout);
+        resolve();
+      });
+
+      this.ws!.send(buildSubscribePacket(packetId, topic));
+    });
+  }
+
+  private async resubscribeAll(): Promise<void> {
+    for (const topic of this.subscriptions) {
+      await this.subscribe(topic);
+    }
+  }
+
+  public publish(topic: string, payloadStr: string): boolean {
+    if (!this.connected || !this.ws) return false;
+    try {
+      this.ws.send(buildPublishPacket(topic, payloadStr));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public close(): void {
+    this.disposed = true;
+    this.isConnected = false;
+    this.stopPing();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.subAckResolvers.clear();
+    if (this.ws) {
+      try {
+        if (this.ws.readyState === WebSocket.OPEN) {
+          this.ws.send(new Uint8Array([0xe0, 0x00])); // DISCONNECT
+        }
+        this.ws.close();
+      } catch {
+        // ignore
+      }
+      this.ws = null;
+    }
+  }
+}

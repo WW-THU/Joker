@@ -1,4 +1,4 @@
-import { P2PRoomTransport } from './p2pTransport';
+import { RelayRoomTransport } from './relayTransport';
 import { SocketRoomTransport } from './socketTransport';
 import type { RoomTransport } from './types';
 
@@ -8,7 +8,7 @@ let instance: RoomTransport | null = null;
 
 export function getRoomTransport(): RoomTransport {
   if (!instance) {
-    instance = IS_P2P_MODE ? new P2PRoomTransport() : new SocketRoomTransport();
+    instance = IS_P2P_MODE ? new RelayRoomTransport() : new SocketRoomTransport();
   }
   return instance;
 }
