@@ -603,8 +603,11 @@ export function HomePage({
 
         <p className="mt-4 text-center text-[11px] text-slate-400">
           {IS_P2P_MODE
-            ? '支持 2~9 人经典迈阿密扑克 · 好友直连免服务器 · 对局中房主请保持网页开启'
-            : '支持 2~9 人经典迈阿密扑克 · 服务端权威洗牌防偷牌 · 断线刷新自动重连'}
+            ? '支持 2~9 人迈阿密扑克 · 好友直连免服务器 · 对局中房主请保持网页开启'
+            : '支持 2~9 人迈阿密扑克 · 服务端权威发牌 · 断线刷新自动重连'}
+        </p>
+        <p className="mt-1 text-center text-[10px] text-slate-400/80">
+          本应用仅用于好友休闲娱乐，游戏内饼干仅为虚拟计分，严禁用于任何违法违规用途
         </p>
       </div>
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
