@@ -9,7 +9,7 @@ import type {
   RoomStateView,
 } from '@shared/types';
 import { getSocket } from '../utils/socket';
-import type { RoomTransport, SimpleAck } from './types';
+import type { HostStatusInfo, RoomTransport, SimpleAck } from './types';
 
 function emitWithAck<T>(event: string, ...args: unknown[]): Promise<T> {
   return new Promise((resolve) => {
@@ -36,6 +36,22 @@ export class SocketRoomTransport implements RoomTransport {
     }
     return () => {
       socket.off('connect', listener);
+    };
+  }
+
+  public onHostStatus(listener: (status: HostStatusInfo) => void): () => void {
+    const socket = getSocket();
+    const onDisconnect = () => {
+      listener({ offline: true, closed: false, reason: '与服务器连接暂时断开，正在尝试重连…' });
+    };
+    const onConnect = () => {
+      listener({ offline: false, closed: false });
+    };
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect', onConnect);
+    return () => {
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect', onConnect);
     };
   }
 

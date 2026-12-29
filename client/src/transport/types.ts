@@ -14,10 +14,17 @@ export interface SimpleAck {
   error?: string;
 }
 
+export interface HostStatusInfo {
+  offline: boolean;
+  closed: boolean;
+  reason?: string;
+}
+
 export interface RoomTransport {
   readonly mode: 'socket' | 'p2p';
   onState(listener: (state: RoomStateView) => void): () => void;
   onReconnectNeeded(listener: () => void): () => void;
+  onHostStatus(listener: (status: HostStatusInfo) => void): () => void;
   createRoom(payload: CreateRoomPayload): Promise<RoomAuthResponse>;
   joinRoom(payload: JoinRoomPayload): Promise<RoomAuthResponse>;
   reconnectRoom(payload: ReconnectPayload): Promise<RoomAuthResponse>;

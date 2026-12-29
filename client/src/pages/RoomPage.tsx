@@ -16,7 +16,9 @@ import {
   UserPlus,
   Volume2,
   VolumeX,
+  WifiOff,
 } from 'lucide-react';
+import type { HostStatusInfo } from '../transport/types';
 import { ActionBar } from '../components/ActionBar';
 import { ChatPanel } from '../components/ChatPanel';
 import { HostControlModal } from '../components/HostControlModal';
@@ -157,6 +159,7 @@ interface RoomPageProps {
   room: RoomStateView;
   actionPending: boolean;
   toastMessage: string | null;
+  hostStatus: HostStatusInfo;
   onStartGame: () => void;
   onNextHand: () => void;
   onAction: (action: PlayerActionType, amount?: number) => void;
@@ -174,6 +177,7 @@ export function RoomPage({
   room,
   actionPending,
   toastMessage,
+  hostStatus,
   onStartGame,
   onNextHand,
   onAction,
@@ -1110,6 +1114,35 @@ export function RoomPage({
           onPlayAgain={onResetGame}
           onBackHome={onLeaveRoom}
         />
+      )}
+
+      {/* Host Offline / Room Closed Overlay */}
+      {hostStatus.offline && !selfPlayer?.isHost && room.phase !== 'finished' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl border-2 border-rose-200 animate-card-pop">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-500">
+              <WifiOff className="w-6 h-6" />
+            </div>
+            <h3 className="text-lg font-black text-slate-800">
+              {hostStatus.closed ? '房主已关闭房间' : '房主已离线'}
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              {hostStatus.reason || '房主已离开网页或长时间无响应，当前牌局无法继续。'}
+            </p>
+            {!hostStatus.closed && (
+              <p className="mt-2 text-[11px] font-bold text-emerald-600">
+                如果房主只是短暂切出，回来后此提示会自动消失…
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={onLeaveRoom}
+              className="mt-5 w-full rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 py-3 text-sm font-black text-white shadow-md active:border-b-0 active:translate-y-0.5 transition"
+            >
+              返回首页
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

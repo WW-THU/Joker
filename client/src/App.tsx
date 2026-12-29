@@ -7,6 +7,7 @@ import {
   getRoomTransport,
   IS_P2P_MODE,
 } from './transport';
+import type { HostStatusInfo } from './transport/types';
 import { clearRoomToken, getRoomToken, saveRoomToken } from './utils/session';
 
 export default function App() {
@@ -19,6 +20,10 @@ export default function App() {
   const [actionPending, setActionPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [hostStatus, setHostStatus] = useState<HostStatusInfo>({
+    offline: false,
+    closed: false,
+  });
 
   const activeRoomRef = useRef<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -50,6 +55,7 @@ export default function App() {
     setUrlRoomCode(null);
     setRoomState(null);
     setErrorMessage(null);
+    setHostStatus({ offline: false, closed: false });
     if (IS_P2P_MODE) {
       const url = new URL(window.location.href);
       url.searchParams.delete('room');
@@ -86,6 +92,10 @@ export default function App() {
       setActionPending(false);
     });
 
+    const offHostStatus = transport.onHostStatus((status) => {
+      setHostStatus(status);
+    });
+
     const offReconnect = transport.onReconnectNeeded(() => {
       const targetCode = activeRoomRef.current || extractRoomCodeFromLocation();
       if (!targetCode) return;
@@ -110,6 +120,7 @@ export default function App() {
 
     return () => {
       offState();
+      offHostStatus();
       offReconnect();
     };
   }, []);
@@ -222,6 +233,7 @@ export default function App() {
         room={roomState}
         actionPending={actionPending}
         toastMessage={toastMessage}
+        hostStatus={hostStatus}
         onStartGame={handleStartGame}
         onNextHand={handleNextHand}
         onAction={handleAction}

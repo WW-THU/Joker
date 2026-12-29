@@ -11,7 +11,7 @@ import type {
 import { secureRandomInt } from '@engine/deck';
 import { PokerTableEngine } from '@engine/gameEngine';
 import { MqttWsClient } from './mqttClient';
-import type { RoomTransport, SimpleAck } from './types';
+import type { HostStatusInfo, RoomTransport, SimpleAck } from './types';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const TOPIC_PREFIX = 'joker-holdem-2026-v1';
@@ -19,6 +19,8 @@ const AUTO_NEXT_HAND_MS = 15000;
 const AUTO_RUNOUT_STEP_MS = 1100;
 const GUEST_HEARTBEAT_MS = 12000;
 const GUEST_OFFLINE_TIMEOUT_MS = 40000;
+const HOST_HEARTBEAT_MS = 7000;
+const HOST_OFFLINE_TIMEOUT_MS = 20000;
 
 export const DEFAULT_MQTT_BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
 
@@ -26,7 +28,9 @@ type WireMessage =
   | { type: 'req'; reqId: string; clientId: string; event: string; payload?: unknown }
   | { type: 'ack'; reqId: string; res: unknown }
   | { type: 'state'; state: RoomStateView }
-  | { type: 'heartbeat'; clientId: string };
+  | { type: 'heartbeat'; clientId: string }
+  | { type: 'host_ping'; ts: number }
+  | { type: 'host_closed'; reason: string };
 
 function randomHex(byteLen: number): string {
   const bytes = new Uint8Array(byteLen);
@@ -52,12 +56,17 @@ function clientTopic(roomCode: string, clientId: string): string {
   return `${TOPIC_PREFIX}/${roomCode.toUpperCase()}/c/${clientId}`;
 }
 
+function broadcastTopic(roomCode: string): string {
+  return `${TOPIC_PREFIX}/${roomCode.toUpperCase()}/b`;
+}
+
 export class RelayRoomTransport implements RoomTransport {
   public readonly mode = 'p2p' as const;
   private readonly brokerUrl: string;
 
   private stateListeners = new Set<(state: RoomStateView) => void>();
   private reconnectListeners = new Set<() => void>();
+  private hostStatusListeners = new Set<(status: HostStatusInfo) => void>();
 
   private role: 'idle' | 'host' | 'guest' = 'idle';
   private mqtt: MqttWsClient | null = null;
@@ -76,16 +85,32 @@ export class RelayRoomTransport implements RoomTransport {
   private nextHandTimer: ReturnType<typeof setTimeout> | null = null;
   private autoNextHandAt: number | null = null;
   private presenceSweepTimer: ReturnType<typeof setInterval> | null = null;
+  private hostPingTimer: ReturnType<typeof setInterval> | null = null;
 
   // Guest state
   private pendingAcks = new Map<string, (res: unknown) => void>();
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private hostWatchdogTimer: ReturnType<typeof setInterval> | null = null;
+  private lastHostSeenAt = 0;
+  private hostMarkedOffline = false;
   private guestSessionToken: string | null = null;
 
   private beforeUnloadHandler = (e: BeforeUnloadEvent) => {
     if (this.role === 'host' && this.engine && this.engine.phase !== 'finished') {
       e.preventDefault();
       e.returnValue = '你是当前房主，关闭页面会导致房间解散，确定离开吗？';
+    }
+  };
+
+  private pageHideHandler = () => {
+    if (this.role === 'host' && this.activeRoomCode && this.mqtt?.connected) {
+      this.mqtt.publish(
+        broadcastTopic(this.activeRoomCode),
+        JSON.stringify({
+          type: 'host_closed',
+          reason: '房主已关闭网页，当前房间已解散',
+        } satisfies WireMessage)
+      );
     }
   };
 
@@ -106,6 +131,19 @@ export class RelayRoomTransport implements RoomTransport {
     return () => {
       this.reconnectListeners.delete(listener);
     };
+  }
+
+  public onHostStatus(listener: (status: HostStatusInfo) => void): () => void {
+    this.hostStatusListeners.add(listener);
+    return () => {
+      this.hostStatusListeners.delete(listener);
+    };
+  }
+
+  private emitHostStatus(status: HostStatusInfo): void {
+    for (const fn of this.hostStatusListeners) {
+      fn(status);
+    }
   }
 
   private emitLocalState(state: RoomStateView): void {
@@ -137,6 +175,14 @@ export class RelayRoomTransport implements RoomTransport {
       clearInterval(this.presenceSweepTimer);
       this.presenceSweepTimer = null;
     }
+    if (this.hostPingTimer !== null) {
+      clearInterval(this.hostPingTimer);
+      this.hostPingTimer = null;
+    }
+    if (this.hostWatchdogTimer !== null) {
+      clearInterval(this.hostWatchdogTimer);
+      this.hostWatchdogTimer = null;
+    }
   }
 
   private clearTurnTimer(): void {
@@ -158,8 +204,11 @@ export class RelayRoomTransport implements RoomTransport {
   private teardown(): void {
     if (typeof window !== 'undefined') {
       window.removeEventListener('beforeunload', this.beforeUnloadHandler);
+      window.removeEventListener('pagehide', this.pageHideHandler);
     }
     this.clearAllTimers();
+    this.hostMarkedOffline = false;
+    this.lastHostSeenAt = 0;
 
     for (const resolve of this.pendingAcks.values()) {
       resolve({ ok: false, error: '连接已断开' });
@@ -479,6 +528,23 @@ export class RelayRoomTransport implements RoomTransport {
     }
     if (!msg || typeof msg !== 'object') return;
 
+    if (msg.type === 'host_closed') {
+      this.hostMarkedOffline = true;
+      this.emitHostStatus({
+        offline: true,
+        closed: true,
+        reason: msg.reason || '房主已离开并关闭了房间',
+      });
+      return;
+    }
+
+    // Any valid message from host refreshes liveness
+    this.lastHostSeenAt = Date.now();
+    if (this.hostMarkedOffline) {
+      this.hostMarkedOffline = false;
+      this.emitHostStatus({ offline: false, closed: false });
+    }
+
     if (msg.type === 'state') {
       this.emitLocalState(msg.state);
     } else if (msg.type === 'ack') {
@@ -540,7 +606,17 @@ export class RelayRoomTransport implements RoomTransport {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeunload', this.beforeUnloadHandler);
+      window.addEventListener('pagehide', this.pageHideHandler);
     }
+
+    this.hostPingTimer = setInterval(() => {
+      if (this.activeRoomCode && this.mqtt?.connected) {
+        this.mqtt.publish(
+          broadcastTopic(this.activeRoomCode),
+          JSON.stringify({ type: 'host_ping', ts: Date.now() } satisfies WireMessage)
+        );
+      }
+    }, HOST_HEARTBEAT_MS);
 
     this.presenceSweepTimer = setInterval(() => {
       const now = Date.now();
@@ -595,6 +671,7 @@ export class RelayRoomTransport implements RoomTransport {
     try {
       await mqtt.connect();
       await mqtt.subscribe(clientTopic(upper, this.myClientId));
+      await mqtt.subscribe(broadcastTopic(upper));
     } catch (err) {
       mqtt.close();
       return {
@@ -606,6 +683,9 @@ export class RelayRoomTransport implements RoomTransport {
     this.role = 'guest';
     this.mqtt = mqtt;
     this.activeRoomCode = upper;
+    this.lastHostSeenAt = Date.now();
+    this.hostMarkedOffline = false;
+    this.emitHostStatus({ offline: false, closed: false });
 
     this.heartbeatTimer = setInterval(() => {
       if (this.activeRoomCode && this.mqtt?.connected) {
@@ -618,6 +698,22 @@ export class RelayRoomTransport implements RoomTransport {
         );
       }
     }, GUEST_HEARTBEAT_MS);
+
+    this.hostWatchdogTimer = setInterval(() => {
+      if (
+        this.role === 'guest' &&
+        !this.hostMarkedOffline &&
+        this.lastHostSeenAt > 0 &&
+        Date.now() - this.lastHostSeenAt > HOST_OFFLINE_TIMEOUT_MS
+      ) {
+        this.hostMarkedOffline = true;
+        this.emitHostStatus({
+          offline: true,
+          closed: false,
+          reason: '房主已离线或关闭了网页，当前牌局无法继续推进',
+        });
+      }
+    }, 4000);
 
     return { ok: true };
   }
@@ -826,7 +922,15 @@ export class RelayRoomTransport implements RoomTransport {
   }
 
   public leaveRoom(): void {
-    if (this.role === 'guest' && this.activeRoomCode && this.mqtt?.connected) {
+    if (this.role === 'host' && this.activeRoomCode && this.mqtt?.connected) {
+      this.mqtt.publish(
+        broadcastTopic(this.activeRoomCode),
+        JSON.stringify({
+          type: 'host_closed',
+          reason: '房主已退出房间，本局已结束',
+        } satisfies WireMessage)
+      );
+    } else if (this.role === 'guest' && this.activeRoomCode && this.mqtt?.connected) {
       this.mqtt.publish(
         hostTopic(this.activeRoomCode),
         JSON.stringify({
@@ -837,6 +941,7 @@ export class RelayRoomTransport implements RoomTransport {
         } satisfies WireMessage)
       );
     }
+    this.emitHostStatus({ offline: false, closed: false });
     this.teardown();
   }
 }
