@@ -13,7 +13,8 @@
     "noEmit": true,
     "baseUrl": ".",
     "paths": {
-      "@shared/*": ["shared/*"]
+      "@shared/*": ["shared/*"],
+      "@engine/*": ["server/engine/*"]
     }
   },
   "include": ["client/src", "shared", "server"]

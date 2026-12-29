@@ -1,8 +1,24 @@
-import { randomInt } from 'node:crypto';
 import type { Card, Rank, Suit } from '../../shared/types.js';
 
 export const SUITS: readonly Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 export const RANKS: readonly Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
+/**
+ * Cryptographically secure uniform integer in [0, maxExclusive) that works
+ * identically in Node.js (v19+) and all modern browsers via Web Crypto API.
+ */
+export function secureRandomInt(maxExclusive: number): number {
+  if (maxExclusive <= 1) return 0;
+  const maxUint32 = 0xffffffff;
+  const limit = maxUint32 - ((maxUint32 + 1) % maxExclusive);
+  const buf = new Uint32Array(1);
+  let val = 0;
+  do {
+    globalThis.crypto.getRandomValues(buf);
+    val = buf[0];
+  } while (val > limit);
+  return val % maxExclusive;
+}
 
 export function createDeck(): Card[] {
   const deck: Card[] = [];
@@ -20,7 +36,7 @@ export function createDeck(): Card[] {
 export function shuffleDeck(cards?: Card[]): Card[] {
   const deck = cards ? cards.map((c) => ({ ...c })) : createDeck();
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = randomInt(0, i + 1);
+    const j = secureRandomInt(i + 1);
     const tmp = deck[i];
     deck[i] = deck[j];
     deck[j] = tmp;

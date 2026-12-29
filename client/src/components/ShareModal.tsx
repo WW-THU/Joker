@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, Link2, Share2, X } from 'lucide-react';
+import { buildRoomShareUrl, IS_P2P_MODE } from '../transport';
 import { copyTextWithFallback } from '../utils/session';
 
 interface ShareModalProps {
@@ -10,7 +11,7 @@ interface ShareModalProps {
 
 export function ShareModal({ roomCode, roomName, onClose }: ShareModalProps) {
   const [copiedType, setCopiedType] = useState<'link' | 'invite' | 'code' | null>(null);
-  const shareUrl = `${window.location.origin}/room/${roomCode}`;
+  const shareUrl = buildRoomShareUrl(roomCode);
   const inviteText = `🃏 来打德州扑克啦！「${roomName}」已开桌\n房间号：${roomCode}\n手机/电脑点开即玩：${shareUrl}`;
 
   const handleCopy = async (text: string, type: 'link' | 'invite' | 'code') => {
@@ -102,9 +103,13 @@ export function ShareModal({ roomCode, roomName, onClose }: ShareModalProps) {
           )}
         </button>
 
-        {window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? (
+        {IS_P2P_MODE ? (
+          <p className="mt-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] leading-relaxed text-emerald-800">
+            提示：当前为纯前端直连模式，对局期间<strong>房主请保持本网页开启</strong>（好友短暂切微信不影响）。
+          </p>
+        ) : window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? (
           <p className="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
-            提示：当前为本机地址（localhost）。若要发给异地好友，请使用公网部署域名或 Cloudflare Tunnel 生成的公网链接访问。
+            提示：当前为本机地址（localhost）。若要发给异地好友，请使用公网部署链接或隧道地址访问。
           </p>
         ) : null}
       </div>

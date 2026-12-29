@@ -1,0 +1,93 @@
+import type {
+  CreateRoomPayload,
+  JoinRoomPayload,
+  PlayerActionPayload,
+  RebuyPayload,
+  ReconnectPayload,
+  RoomAuthResponse,
+  RoomConfig,
+  RoomStateView,
+} from '@shared/types';
+import { getSocket } from '../utils/socket';
+import type { RoomTransport, SimpleAck } from './types';
+
+function emitWithAck<T>(event: string, ...args: unknown[]): Promise<T> {
+  return new Promise((resolve) => {
+    getSocket().emit(event, ...args, (res: T) => resolve(res));
+  });
+}
+
+export class SocketRoomTransport implements RoomTransport {
+  public readonly mode = 'socket' as const;
+
+  public onState(listener: (state: RoomStateView) => void): () => void {
+    const socket = getSocket();
+    socket.on('room:state', listener);
+    return () => {
+      socket.off('room:state', listener);
+    };
+  }
+
+  public onReconnectNeeded(listener: () => void): () => void {
+    const socket = getSocket();
+    socket.on('connect', listener);
+    if (socket.connected) {
+      queueMicrotask(listener);
+    }
+    return () => {
+      socket.off('connect', listener);
+    };
+  }
+
+  public createRoom(payload: CreateRoomPayload): Promise<RoomAuthResponse> {
+    return emitWithAck<RoomAuthResponse>('room:create', payload);
+  }
+
+  public joinRoom(payload: JoinRoomPayload): Promise<RoomAuthResponse> {
+    return emitWithAck<RoomAuthResponse>('room:join', payload);
+  }
+
+  public reconnectRoom(payload: ReconnectPayload): Promise<RoomAuthResponse> {
+    return emitWithAck<RoomAuthResponse>('room:reconnect', payload);
+  }
+
+  public startGame(): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:start');
+  }
+
+  public nextHand(): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:next_hand');
+  }
+
+  public performAction(payload: PlayerActionPayload): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('game:action', payload);
+  }
+
+  public sit(preferredSeat?: number): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:sit', preferredSeat);
+  }
+
+  public stand(): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:stand');
+  }
+
+  public rebuy(payload: RebuyPayload): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:rebuy', payload);
+  }
+
+  public endGame(): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:end_game');
+  }
+
+  public resetGame(newConfig?: Partial<RoomConfig>): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:reset_game', newConfig);
+  }
+
+  public showCards(): Promise<{ ok: boolean }> {
+    return emitWithAck<{ ok: boolean }>('room:show_cards');
+  }
+
+  public leaveRoom(): void {
+    getSocket().emit('room:leave');
+  }
+}

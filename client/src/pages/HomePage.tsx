@@ -16,6 +16,7 @@ import {
   Users,
   LogIn,
 } from 'lucide-react';
+import { IS_P2P_MODE } from '../transport';
 import { loadProfile, saveProfile } from '../utils/session';
 
 interface RoomPreview {
@@ -75,10 +76,10 @@ export function HomePage({
     }
   }, [initialJoinCode]);
 
-  // Fetch room preview when user has a 6-char room code
+  // Fetch room preview when user has a 6-char room code (only in server mode)
   useEffect(() => {
     const code = joinCode.trim().toUpperCase();
-    if (activeTab !== 'join' || code.length < 4) {
+    if (IS_P2P_MODE || activeTab !== 'join' || code.length < 4) {
       setPreview(null);
       return;
     }
@@ -174,7 +175,11 @@ export function HomePage({
               <Sparkles className="w-4 h-4 text-amber-500" />
               好友邀请你加入房间 #{initialJoinCode.toUpperCase()}
             </div>
-            {preview?.exists ? (
+            {IS_P2P_MODE ? (
+              <div className="mt-1 text-xs text-amber-800">
+                输入昵称后点击下方按钮，即可直连房主牌桌开玩！
+              </div>
+            ) : preview?.exists ? (
               <div className="mt-1 text-xs text-amber-800">
                 「{preview.roomName}」· 当前 {preview.seatedCount}/{preview.maxPlayers} 人在桌
                 {preview.phase === 'lobby' ? '（等待开局）' : '（对局进行中，进入后可观战/预约入座）'}
@@ -590,7 +595,9 @@ export function HomePage({
         </div>
 
         <p className="mt-4 text-center text-[11px] text-slate-400">
-          支持 2~9 人经典德州扑克 · 服务端权威洗牌防偷牌 · 断线刷新自动重连
+          {IS_P2P_MODE
+            ? '支持 2~9 人经典德州扑克 · 好友浏览器直连免服务器 · 对局中房主请保持网页开启'
+            : '支持 2~9 人经典德州扑克 · 服务端权威洗牌防偷牌 · 断线刷新自动重连'}
         </p>
       </div>
     </div>

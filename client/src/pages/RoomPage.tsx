@@ -21,6 +21,7 @@ import { SeatNode } from '../components/SeatNode';
 import { SettlementModal } from '../components/SettlementModal';
 import { ShareModal } from '../components/ShareModal';
 import { TableLogDrawer } from '../components/TableLogDrawer';
+import { IS_P2P_MODE } from '../transport';
 import { soundEngine } from '../utils/sound';
 
 // Clockwise visual coordinates (%) for opponent seats around the oval felt
@@ -302,7 +303,11 @@ export function RoomPage({
             type="button"
             onClick={() => {
               if (room.phase === 'playing') {
-                if (!window.confirm('牌局进行中，确定先返回首页吗？（稍后可通过同一链接自动重连）')) {
+                const msg =
+                  IS_P2P_MODE && selfPlayer?.isHost
+                    ? '你是当前房主，返回首页会关闭房间，确定退出吗？'
+                    : '牌局进行中，确定先返回首页吗？（稍后可通过同一链接自动重连）';
+                if (!window.confirm(msg)) {
                   return;
                 }
               }
