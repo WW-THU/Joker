@@ -155,7 +155,7 @@ export function HostControlModal({
             <button
               type="button"
               onClick={() => {
-                if (window.confirm('确定提前结束本场对局并展示总战绩结算？')) {
+                if (window.confirm('确定提前结束本场对局并查看饼干排行？')) {
                   onEndGame();
                   onClose();
                 }
@@ -163,7 +163,7 @@ export function HostControlModal({
               className="rounded-2xl bg-rose-50 border border-rose-200 py-2.5 text-xs font-extrabold text-rose-600 hover:bg-rose-100 transition flex items-center justify-center gap-1.5"
             >
               <Flag className="w-4 h-4" />
-              提前结束结算
+              提前结束本场
             </button>
           )}
           <button

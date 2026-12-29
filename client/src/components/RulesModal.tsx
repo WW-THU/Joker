@@ -303,7 +303,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
                   • 一手结束后饼干归零的玩家会<strong>自动退出到观战席</strong>（可继续观看公牌与对局）。
                 </p>
                 <p>
-                  • 若房间开启了「允许房主补充饼干」，房主可在顶部<strong>「房主管理」</strong>给好友补充饼干，下一手自动重新上桌；终局战绩榜会按总领饼干数精准计算净增减。
+                  • 若房间开启了「允许房主补充饼干」，房主可在顶部<strong>「房主管理」</strong>给好友补充饼干，下一手自动重新上桌；终局饼干榜会按总领饼干数统计净增减。
                 </p>
               </div>
             </>
@@ -437,7 +437,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
               <div className="rounded-2xl bg-emerald-50/80 border border-emerald-100 p-3.5 space-y-2">
                 <h4 className="font-black text-emerald-900">2. 主池与边池（Side Pot）怎么算？</h4>
                 <p>
-                  你最多只能从每位对手身上赢走<strong>与你投入等量的饼干</strong>。当不同饼干数的玩家全下时，系统会自动把饼干池拆分成「主池」和「边池」分别结算：
+                  你最多只能从每位对手身上赢走<strong>与你投入等量的饼干</strong>。当不同饼干数的玩家全下时，系统会自动把饼干池拆分成「主池」和「边池」分别分配：
                 </p>
                 <div className="rounded-xl bg-white p-3 border border-emerald-200/80 text-xs space-y-1">
                   <div className="font-extrabold text-slate-800">🌰 举例说明：</div>

@@ -450,7 +450,7 @@ export class PokerTableEngine {
       if (this.config.allowHostRebuy && hasBusted && this.handNumber > 0) {
         this.phase = 'paused_for_rebuy';
         this.turnPlayerId = null;
-        this.addLog('场上仅剩 1 名有饼干玩家，等待房主决定是否补充饼干继续或结束结算', 'system');
+        this.addLog('场上仅剩 1 名有饼干玩家，等待房主决定是否补充饼干继续或结束本场', 'system');
         return { ok: true };
       }
       this.finishGame('场上仅剩 1 名有饼干玩家，比赛结束');

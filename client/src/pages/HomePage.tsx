@@ -171,7 +171,7 @@ export function HomePage({
             </button>
           </div>
           <p className="mt-1.5 text-sm text-slate-500">
-            开好友房分享链接，经典迈阿密扑克自动发牌与结算
+            开好友房分享链接，迈阿密扑克自动发牌
           </p>
         </div>
 
@@ -518,7 +518,7 @@ export function HomePage({
                   />
                 ) : (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs font-bold text-emerald-700">
-                    不限轮数：持续对局直到场上仅剩 1 名赢家或房主手动结算
+                    不限轮数：持续对局直到场上仅剩 1 名赢家或房主手动结束
                   </div>
                 )}
               </div>

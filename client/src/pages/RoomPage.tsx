@@ -586,8 +586,8 @@ export function RoomPage({
                   </div>
                   <p className="text-xs text-slate-500 mb-3">
                     {selfPlayer?.isHost
-                      ? '你可以给吃光饼干的好友补充饼干后继续下一手，或直接结束并查看总战绩。'
-                      : '等待房主决定是否给好友补充饼干继续或结束结算…'}
+                      ? '你可以给吃光饼干的好友补充饼干后继续下一手，或直接结束查看饼干排行。'
+                      : '等待房主决定是否给好友补充饼干继续或结束本场…'}
                   </p>
                   {selfPlayer?.isHost && (
                     <div className="flex flex-wrap justify-center gap-2">
@@ -612,7 +612,7 @@ export function RoomPage({
                         onClick={onEndGame}
                         className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-extrabold text-rose-600"
                       >
-                        结束并结算
+                        结束查看排行
                       </button>
                     </div>
                   )}
@@ -1010,7 +1010,7 @@ export function RoomPage({
                       ? `房主已为你补充 ${selfPlayer.pendingRebuyAmount} 块饼干，将在下一手自动回归！`
                       : room.config.allowHostRebuy
                         ? '本房间支持补充饼干，可请房主在「房主管理」中为你加饼干回归'
-                        : '可继续观看好友精彩对局直至结算'
+                        : '可继续观看好友精彩对局直至结束'
                     : selfPlayer?.pendingJoinSeat !== null
                       ? '已预约空位，将在下一手自动领取饼干上桌！'
                       : '当前正在观战，有空位时可随时申请入座'}
